@@ -5,7 +5,27 @@ import { pathToFileURL } from 'node:url'
 import { WebSocketServer } from 'ws'
 import { createGame, step, controls, rolesFor, gestures, BUTTONS } from './game/simulation.js'
 
-const mime = { html:'text/html', js:'text/javascript', css:'text/css', svg:'image/svg+xml', woff2:'font/woff2' }
+const mime = {
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  svg: 'image/svg+xml',
+  woff2: 'font/woff2'
+}
+function sameOrigin(req) {
+  if (!req.headers.origin) return true
+  let origin
+  try { origin = new URL(req.headers.origin) } catch { return false }
+  if (origin.protocol !== 'http:' && origin.protocol !== 'https:') return false
+  const hosts = [req.headers.host, req.headers['x-forwarded-host']]
+    .filter(Boolean)
+    .flatMap(v => String(v).split(','))
+    .map(v => v.trim().toLowerCase())
+    .filter(h => h && !/[\s/?#@]/.test(h))
+  return hosts.some(h => {
+    try { return new URL(origin.protocol + '//' + h).host === origin.host } catch { return false }
+  })
+}
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const makeCode = () => Array.from({length:4},()=>alphabet[randomInt(alphabet.length)]).join('')
 const send = (socket,payload) => {
@@ -28,21 +48,24 @@ export function createServer() {
   const rooms = new Map()
   let counter = 0
   const server = http(async (req,res)=>{
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return }
     try {
-      let path = new URL(req.url,'http://localhost').pathname
+      let path = new URL(req.url,'http://local').pathname
       if (path === '/') path = '/index.html'
       const type = mime[path.split('.').pop()]
       if (!type || !/^\/(assets\/)?[A-Za-z0-9._-]+$/.test(path)) throw Error()
       const body = await readFile(new URL('./dist'+path,import.meta.url))
-      res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff'})
-      res.end(body)
+      res.writeHead(200,{'Content-Type':type,'Content-Length':body.length,'X-Content-Type-Options':'nosniff'})
+      res.end(req.method === 'HEAD' ? undefined : body)
     } catch { res.writeHead(404).end() }
   })
   const ws = new WebSocketServer({server,path:'/play',maxPayload:2048})
   ws.on('connection',(socket,req)=>{
-    if (req.headers.origin && (!['http://','https://'].some(s=>s+req.headers.host===req.headers.origin))) {
+    if (!sameOrigin(req)) {
       socket.close(1008); return
     }
+    socket.alive = true
+    socket.on('pong', () => { socket.alive = true })
     const player = {id:String(++counter),socket,taps:{},input:{},last:0}
     let room, lastPing = 0, since = Date.now(), count = 0
     const error = message => send(socket,{type:'error',message})
@@ -127,10 +150,18 @@ export function createServer() {
       }
     }
   },1000/60)
-  server.on('close',()=>{clearInterval(timer);ws.close()})
+  const heartbeat = setInterval(()=>{
+    for (const client of ws.clients) {
+      if (client.readyState !== 1) continue
+      if (client.alive === false) { client.terminate(); continue }
+      client.alive = false
+      client.ping()
+    }
+  },25000)
+  server.on('close',()=>{clearInterval(timer);clearInterval(heartbeat);ws.close()})
   return server
 }
 if (import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const port=Number(process.env.PORT||4173), host=process.env.HOST||'127.0.0.1'
+  const port=Number(process.env.PORT||4173), host=process.env.HOST||'0.0.0.0'
   createServer().listen(port,host,()=>console.log('One Brain Cell • http://'+host+':'+port))
 }

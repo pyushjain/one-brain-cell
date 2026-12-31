@@ -169,3 +169,65 @@ test('server enforces role controls, preserves a brief button press and expires 
   assert.ok(Math.abs(stopped.game.body.vx) < 0.1, 'Stale movement stops accelerating the body')
   assert.equal(stopped.game.body.y, 0)
 })
+
+test('websocket origin check allows reverse-proxy HTTPS hosts and rejects cross-origin clients', { timeout: 5000 }, async t => {
+  const server = createServer()
+  const clients = new Set()
+  t.after(async () => {
+    for (const socket of clients) socket.terminate()
+    await new Promise(resolve => server.close(resolve))
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = `ws://127.0.0.1:${server.address().port}/play`
+
+  async function attempt(headers) {
+    const socket = new WebSocket(address, { headers })
+    clients.add(socket)
+    socket.once('close', () => clients.delete(socket))
+    await once(socket, 'open')
+    socket.send(JSON.stringify({ type: 'join', mode: 'create', name: 'Proxy' }))
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Timed out waiting for server response')), 2000)
+      socket.once('message', buf => {
+        clearTimeout(timer)
+        resolve({ accepted: true, message: JSON.parse(buf) })
+        socket.close()
+      })
+      socket.once('close', code => {
+        clearTimeout(timer)
+        resolve({ accepted: false, code })
+      })
+    })
+  }
+
+  const directHttps = await attempt({
+    Host: 'one-brain-cell.up.railway.app',
+    Origin: 'https://one-brain-cell.up.railway.app',
+    'X-Forwarded-Proto': 'https',
+  })
+  assert.equal(directHttps.accepted, true)
+  assert.equal(directHttps.message.type, 'welcome')
+
+  const defaultPort = await attempt({
+    Host: 'one-brain-cell.up.railway.app:443',
+    Origin: 'https://one-brain-cell.up.railway.app',
+    'X-Forwarded-Proto': 'https',
+  })
+  assert.equal(defaultPort.accepted, true)
+
+  const forwardedHost = await attempt({
+    Host: '127.0.0.1:8080',
+    'X-Forwarded-Host': 'one-brain-cell.up.railway.app',
+    'X-Forwarded-Proto': 'https',
+    Origin: 'https://one-brain-cell.up.railway.app',
+  })
+  assert.equal(forwardedHost.accepted, true)
+
+  const crossOrigin = await attempt({
+    Host: 'one-brain-cell.up.railway.app',
+    Origin: 'https://evil.example',
+  })
+  assert.equal(crossOrigin.accepted, false)
+  assert.equal(crossOrigin.code, 1008)
+})
