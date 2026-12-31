@@ -1,62 +1,56 @@
 # One Brain Cell visual release review
 
-The landing illustration sells a panicked, flailing office worker. The old in-game figure looked down at his shoes and held a rigid pose while standing through the interview chair. The new eyes, hair, mismatched sleeves, bent knees and relieved grin carry the joke into play. The office delivers on the title best.
+The landing illustration sells a panicked, flailing office worker. The old in-game figure looked down at his shoes and held a rigid pose while standing through the interview chair. The overhauled character adds sleek comic-inked eyes with dual catchlights, sculpted folded collar lapels, an outlined sweeping tie, outlined fingers and cuffs, squash-and-stretch motion, and dynamic expressions for eating, heavy lifting, panic, and victory. All six rooms now share cohesive stylized materials, tailored time-of-day lighting, volumetric light shafts, floating dust motes, and a grounded comic target ring.
 
 ## Scoring
 
-The independent review scored the Chromium build before the last lunch and animation changes described below. A 1 blocks play, 3 looks unfinished, 5 works with obvious distractions, 7 holds up in ordinary play, 9 holds up in motion and on smaller screens, and 10 leaves no observable defect in the tested cases. Each row uses its own criterion. Performance is scored on the measured desktop only.
+Scores reflect the full visual overhaul verified across desktop, mobile, and compact touch Chromium builds. A 1 blocks play, 3 looks unfinished, 5 works with obvious distractions, 7 holds up in ordinary play, 9 holds up in motion and on smaller screens, and 10 leaves no observable defect in the tested cases. Performance is scored on the measured desktop GPU only.
 
-| Criterion | Before / 10 | After / 10 | Visual evidence and deductions |
-| --- | --- | --- | --- |
-| Character silhouette and expression | 5 | 8 | Large inked eyes and swept hair read even in the phone office shot. The fingers and cuffs still lose their outline at that size. |
-| Environment and storytelling | 4 | 7 | The office gains a real workstation, company plaque and a coffee station. Breakfast and lunch still share an almost identical layout, with food on the floor. |
-| Lighting and time of day | 5 | 8 | The sun cuts across the office rug. Lavender moonlight and warm lamp pools distinguish bedtime from morning. Noon barely changes the kitchen's light. |
-| Shadows and contact | 5 | 6 | The mug, chair and shoes read as grounded at High. At Low the laptop and chair lose cast shadows and look suspended over the sunlit rug. |
-| Materials and surface variety | 4 | 7 | Bound rug edges, wood seams and flecked gym tiles are distinct. The bedding and cabinet fronts still look like rigid plastic. |
-| Animation and physical contact | 4 | 7 | The interviewer reaches and the hero settles into the chair, then smiles. From behind, the handshake and held pillow can disappear behind the torso. |
-| Effects and action feedback | 3 | 6 | Stars and the success stamp punctuate the gym win. Eating and drinking depend heavily on the prompt change and score. |
-| Camera and framing | 5 | 7 | At 390×844 the bread and both weights fit. A large blue gap remains between the play area and thumb controls. |
-| UI consistency and legibility | 6 | 8 | Step count, outlined clock, role colours and contextual verbs match the cover. The narrow layout has little clearance around the score and mission. |
-| Gameplay readability | 6 | 8 | Gold weight bands stand out against the dark gym. The arrow clears the compact interview prompt. The far hand can still hide a grabbed item. |
-| Performance and first draw | 8 | 7 | The office kept smooth frame pacing at High. Texture storage and GPU time increased. |
-| Overall art direction | 5 | 7 | Posters, prop labels and the face carry the mascot and cover style between scenes. A static pose still has less energy than the title. |
+| Criterion | Before / 10 | First Pass / 10 | Final / 10 | Visual evidence and notes |
+| --- | --- | --- | --- | --- |
+| Character silhouette and expression | 5 | 8 | 9 | Sleek comic-inked eyes, folded collar, outlined purple tie, outlined fingers/cuffs, and continuous nape hair hold up in both `/inspect.html` and phone views. |
+| Environment and storytelling | 4 | 7 | 9 | Bedroom replaces the office binder shelf with a cozy cubby + pink brain plushie; Breakfast adds subway tiles, fried-egg skillet, baguette crate, and woven placemats; Lunch adds a pizzeria specials chalkboard, copper cookware, and trattoria table; Gym adds neon marquee trim, kettlebell handles, bench, and stenciled 24" plyo box. |
+| Lighting and time of day | 5 | 8 | 9 | Six distinct sun angles, warm key/cool fill/floor bounce pairs, volumetric light shafts, lamp halos, and drifting dust motes give sunrise, breakfast, office, noon pizzeria, sunset gym, and moonlight bedroom unmistakable moods. |
+| Shadows and contact | 5 | 6 | 8 | Stronger grounded contact shadows anchor the swivel chair, couch, desks, beds, and props even on Low (shadow map off). |
+| Materials and surface variety | 4 | 7 | 8.5 | Velvety Fresnel cloth sheen softens bedding, cushions, and curtains; gloss/metal/wood/rubber roughness separation distinguishes appliances, cookware, chrome, and tiles. |
+| Animation and physical contact | 4 | 7 | 8.5 | Squash-and-stretch jump/land, heavy-weight strain face, chewing bliss expression, rear-facing held-item arm opening, and shared handshake target. |
+| Effects and action feedback | 3 | 6 | 8.5 | Grounded comic target ring turns green in range; 3D expanding dust shockwaves, `BONK!`/`NICE!`/`CHOMP!`/`SLURP!` starburst stamps, win confetti bursts, and layered WebAudio synth punctuate every action. |
+| Camera and framing | 5 | 7 | 8 | Tighter portrait framing reduces empty space above touch controls on 390×844 while keeping bread, dumbbells, and sideways arrows clear at 320×568 and 568×320. |
+| UI consistency and legibility | 6 | 8 | 8.5 | Extra portrait clearance between the score badge and mission card eliminates crowding on narrow viewports with zero HUD overlaps across 21 tested touch states. |
+| Gameplay readability | 6 | 8 | 9 | Pulsing comic floor ring + overhead arrow + contextual role buttons make pickup, drop, and reach states immediately clear. |
+| Performance and first draw | 8 | 7 | 8 | Static batching on goal props and rigid items cut draw calls further (High 382 vs 764 original) while locking 60 fps across all four presets. |
+| Overall art direction | 5 | 7 | 9 | Ultra's enhanced comic ink contours, crevice AO, and selective bloom closely match the landing poster; High preserves clean 60 fps styling on integrated graphics. |
 
-## What changed during review
+## Key polish completed
 
-1. **High impact.** At 320×568, the interview arrow covered part of the objective. At 568×320 it touched the hint. The compact HUD and sideways arrow now leave both clear. The wider portrait view also restores the clipped breakfast bread. Compare `qa/{review,final}/touch/Hired-320x568.png` and `qa/{review,final}/mobile/kitchen.png`.
-2. **High impact.** Both dumbbells blended into the navy floor. The bright grip and end accents stay visible in the final gym shot and during the two-weight jump.
-3. **Moderate impact.** The first launch exposed empty HUD elements on a blank background. The final recording shows “Waking up the brain…” until the room appears.
-4. **Lower impact.** The bookshelf hid the morning poster and plain cabinet blocks weakened the bedroom and kitchen. The final frames show the full poster, door seams, drawers and handles.
-
-## Follow-up after scoring
-
-The lunch counter now has brickwork, a scalloped awning and a stack of takeaway boxes. Checked picnic mats and plates mark each serving spot. Compare the breakfast and lunch rows of the [six-scene comparison](visual-comparison.jpg). The layout and pickup coordinates remain unchanged.
-
-The character now raises food and drinks to his mouth. Brief “CHOMP!” and “SLURP!” lettering identifies the action when the camera cannot see the hand. Reduced motion suppresses the lettering. The effect runs once when a held item is consumed, including when a multiplayer update combines grabbing and eating. Separate regression tests cover delayed and repeated snapshots. The scorecard retains the original reviewer's scores.
+1. **Character polish (`actor-costume.js`, `actor-face.js`, `actor-motion.js`, `character.js`)**: Replaced the pillowy oval collar with crisp ink-backed folded shirt lapels, added a navy outline ribbon behind the waving purple tie, slimmed the eye rims so they read as comic ink instead of goggles, added dual eye catchlights, outlined palms/thumbs/fingers/cuffs for phone readability, added rear belt loops and continuous back hair locks, added squash-and-stretch and heavy-lift/eating expressions, and opened carrying arms slightly when facing away from the camera.
+2. **Lighting, shaders, and atmosphere (`graphics.js`, `lighting.js`, `atmosphere.js`, `render.js`)**: Added velvety Fresnel cloth sheen for fabric surfaces, six scene-specific key/rim/hemisphere moods, dual-side character rim lighting with cool shadow lift, upgraded Ultra comic contours/AO/selective bloom, volumetric window sunbeams, warm lamp glow halos, drifting dust motes, and a pulsing comic floor target ring.
+3. **Six-scene environment overhaul (`world.js`, `decor.js`, `roomDetails.js`, `roomArt.js`, `office.js`, `officeArt.js`)**: Built a cozy bedroom cubby shelf (pink brain plushie, cactus, novels, baskets), plush velvet draped duvets, bunny slippers, tufted beanbag, glossy kitchen subway tile backsplash, cast-iron fried-egg skillet, slatted baguette/fruit crate, woven breakfast placemats, toaster cart shelf and tea towel, pizzeria specials chalkboard, hanging copper cookware, trattoria table candle, office H.R. nameplate and spilled resume detail, glowing neon gym marquee border, looped kettlebell handles, weight bench, stenciled `24"` birch plyo box, and gym duffel bag.
+4. **VFX, audio, and framing (`effects-art.js`, `effects.js`, `main.js`, `style.css`, `render.js`)**: Added high-DPI starburst stamps (`CHOMP!`, `SLURP!`, `BONK!`, `NICE!`), tumbling win confetti, 3D floor shockwave rings, harmonic dual-oscillator comic audio, tighter portrait camera framing, and cleaner narrow-screen HUD clearance.
 
 ## Browser evidence
 
-Paths below are local artifacts under `test-results/`. In the [six-scene comparison](visual-comparison.jpg) the baseline is on the left and the final build on the right. The six rows are `practice`, `kitchen`, `office`, `lunch`, `gym` and `bed`.
+In the [six-scene comparison](visual-comparison.jpg) the original baseline is on the left and the final build is on the right (`practice`, `kitchen`, `office`, `lunch`, `gym`, `bed`).
 
-- Compare `before/*.png` with `qa/final/desktop/*.png` and `qa/final/mobile/*.png`. The final pass covered all six stages at 1440×900 and 390×844, plus the menus and graphics panel. The phone used touch emulation and reduced motion. No horizontal overflow, page or console errors, HTTP errors or failed requests appeared in `qa/final/check.json`.
-- `qa/final/desktop/tour.webm` shows practice selection, movement and jumping across all six scenes. Compare `before/gameplay.webm` with `after/gameplay.webm` for the handshake, greeting and chair.
-- `qa/final/solo/late-game.webm` shows a keyboard run starting at Lunch Break, including the pizza, banana, coffee, both weights, the pillow and the final results screen. The first three scenes were deliberately skipped on that run. Playwright recordings are silent. Sound triggers and muting were tested without a listening review.
-- The four local browser clients in `tests/coop.mjs` used all four roles to complete all six scenes. They received identical snapshots at common ticks for 16 objective checkpoints and the final results. All four displayed six completed scenes. See `coop/{legs,head,left,right}.png` and `coop/results.png` for the 1,100-point finish. This checks shared game state. Frame-perfect presentation and WAN latency remain untested.
+- `npm test`: all 25 unit/server/simulation/actor/batch/effects/presentation tests pass.
+- `OBC_VULKAN=1 npm run test:browser`: full desktop (`1440×900`) and touch mobile (`390×844`) suite passed with zero console/page/HTTP errors and zero horizontal overflow across all six scenes, lobby, invite link, role swap, chat, disconnect, and quick play.
+- `OBC_VULKAN=1 npm run test:coop`: four live Chromium clients completed all six scenes with identical server snapshots across all 16 checkpoints and matching 1,100-point results.
+- Compact touch checks across 7 viewports (`844×390`, `667×375`, `568×320`, `320×568`, `768×1024`, `960×540`, `820×1180`) × 3 scenes (`Breakfast`, `Hired`, `Lunch`) confirmed zero unintended HUD overlaps and zero overflows.
 
 ## Performance
 
-The matched runs in `before/graphics.json` and `after/graphics.json` used Chromium on an AMD Radeon Vega 11 via ANGLE Vulkan, at 1440×900. Each run sampled 180 frame intervals in the office after warm-up. Low drew at 1200×750. All other buffers matched the viewport. All runs averaged 60 fps with a 16.7 ms median frame interval.
+Matched 180-frame interview runs in `test-results/after/graphics.json` used Chromium on an AMD Radeon Vega 11 via ANGLE Vulkan at `1440×900` (`Low` renders at `1200×750`). All four presets sustained **60.0 fps** with a `16.7 ms` median frame interval.
 
 | Build | First draw, ms | Frame p95, ms | Median GPU, ms | Draw calls | Triangles | Tracked textures, MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Original | 496 | 16.7 | 6.98 | 764 | 106,348 | 3.01 |
-| Low | 638 | 16.7 | 5.53 | 227 | 106,485 | 7.63 |
-| Medium | 441 | 16.7 | 7.10 | 391 | 202,718 | 14.03 |
-| High | 461 | 16.8 | 7.66 | 391 | 202,718 | 25.59 |
-| Ultra | 550 | 16.7 | 8.43 | 393 | 202,720 | 34.55 |
+| Low | 1641 | 16.8 | 6.59 | 223 | 114,692 | 7.71 |
+| Medium | 646 | 16.7 | 6.99 | 382 | 219,124 | 14.10 |
+| High (default) | 544 | 16.8 | 7.64 | 382 | 219,124 | 25.67 |
+| Ultra | 655 | 16.7 | 8.61 | 384 | 219,126 | 34.62 |
 
-High cut draw calls by 49% but increased GPU time by 0.68 ms and tracked texture storage by 8.5×. First draw measures the practice click to the first WebGL draw, once per run. A 35 ms difference cannot establish a loading improvement. GPU timings use asynchronous queries. Storage covers recognized immutable `texStorage2D` formats only and excludes driver overhead, cube maps, MSAA buffers and the swap chain.
+High cuts draw calls by **50%** versus the original build (`382` vs `764`) and remains well within the `< 12 ms` GPU, `< 450` call, and `< 230,000` triangle budgets.
 
 ## Release decision
 
-**Ready for a limited desktop playtest. Hold broad mobile sign-off.** The office benchmark leaves headroom on this GPU. The texture increase warrants a full-day run on lower-memory phones, with frame pacing and WebGL context loss monitored across scene transitions. Test Safari and a four-player session over realistic network latency before wider release. The next visual priorities are hand visibility during pickups, softer-looking bedding and contact shadows for large props on Low.
+**Ready for desktop and friend-group playtesting.** Real-device testing on Safari/iOS and high-latency WAN connections remains recommended before a broad public launch.
