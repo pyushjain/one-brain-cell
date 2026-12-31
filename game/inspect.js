@@ -2,6 +2,7 @@ import '@fontsource-variable/nunito'
 import '@fontsource/lilita-one/latin-400.css'
 import * as THREE from 'three'
 import { buildCharacter } from './character.js'
+import { addRim } from './lighting.js'
 import { createGame } from './simulation.js'
 
 const canvas = document.querySelector('canvas')
@@ -10,14 +11,18 @@ const views = document.querySelectorAll('[data-view]')
 const toggle = document.querySelector('#toggle')
 const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:true })
 renderer.setPixelRatio(Math.min(2, devicePixelRatio))
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.toneMapping = THREE.NeutralToneMapping
+renderer.toneMappingExposure = 1.06
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(27, 1, .1, 30)
 const actor = buildCharacter()
-const sun = new THREE.DirectionalLight(0xfff1de, 2.38)
+addRim(actor)
+const sun = new THREE.DirectionalLight(0xffecd6, 2.45)
 sun.position.set(-4,7,5)
-const edge = new THREE.DirectionalLight(0xffe9cf, 1.55)
-edge.position.set(3,4,-6)
-scene.add(actor, new THREE.HemisphereLight(0xfffaff,0xc3d5ff,1.73), sun, edge)
+const edge = new THREE.DirectionalLight(0xd9ecff, 1.35)
+edge.position.set(4,4,-6)
+scene.add(actor, new THREE.HemisphereLight(0xfffaff,0xc8cef8,1.55), sun, edge)
 
 let yaw = 0, pitch = .34, drag
 let paused = matchMedia('(prefers-reduced-motion: reduce)').matches

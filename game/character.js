@@ -23,41 +23,49 @@ function groundShadow(parent) {
   for (let i = 0; i < size * size; i++) {
     const x = (i % size + .5) * 2 / size - 1
     const z = (Math.floor(i / size) + .5) * 2 / size - 1
-    pixels.set([255, 255, 255, Math.round(255 * Math.max(0, 1 - x * x - z * z) ** 2.3)], i * 4)
+    pixels.set([255, 255, 255, Math.round(255 * Math.max(0, 1 - x * x - z * z) ** 2.2)], i * 4)
   }
   const map = new THREE.DataTexture(pixels, size, size)
   map.minFilter = map.magFilter = THREE.LinearFilter
   map.needsUpdate = true
   const shadow = mesh(parent, new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({
-    color: 0x342339, map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1
+    color: 0x261d3a, map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1
   }))
   shadow.rotation.x = -Math.PI / 2
   return shadow
 }
 
-function tieBlade(parent, material) {
-  const width = [.053, .067, .085, .101, 0]
-  const positions = new THREE.BufferAttribute(new Float32Array(width.length * 6), 3)
-  positions.setUsage(THREE.DynamicDrawUsage)
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', positions)
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(
-    width.flatMap((_, i) => [0, i / (width.length - 1), 1, i / (width.length - 1)]), 2))
-  geometry.setIndex([0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5, 5, 6, 7, 6, 8, 7])
-  const blade = mesh(parent, geometry, material)
-  blade.frustumCulled = false
+function tieBlade(parent, material, inkMaterial) {
+  const width = [.053, .069, .088, .104, 0]
+  function ribbon(extra, zOffset, mat) {
+    const positions = new THREE.BufferAttribute(new Float32Array(width.length * 6), 3)
+    positions.setUsage(THREE.DynamicDrawUsage)
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', positions)
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(
+      width.flatMap((_, i) => [0, i / (width.length - 1), 1, i / (width.length - 1)]), 2))
+    geometry.setIndex([0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5, 5, 6, 7, 6, 8, 7])
+    const blade = mesh(parent, geometry, mat)
+    blade.frustumCulled = false
+    return { positions, geometry, extra, zOffset }
+  }
+  const front = ribbon(0, 0, material)
+  const outline = ribbon(.016, -.007, inkMaterial)
   return (t, walk, air, sway) => {
-    const flutter = Math.sin(t * 8.7) * (.018 + .032 * walk + .02 * air)
-    width.forEach((w, i) => {
-      const u = i / (width.length - 1)
-      const x = (flutter * 2 + sway * .39 - .034) * u * u
-      const y = .68 - u * (.43 - .08 * air)
-      const z = .353 + u * (.057 + .22 * walk + .17 * air) + Math.sin(u * Math.PI) * .032
-      positions.setXYZ(i * 2, x - w, y + flutter * u, z)
-      positions.setXYZ(i * 2 + 1, x + w, y - flutter * u, z + flutter * u)
-    })
-    positions.needsUpdate = true
-    geometry.computeVertexNormals()
+    const flutter = Math.sin(t * 8.7) * (.02 + .035 * walk + .022 * air)
+    for (const part of [front, outline]) {
+      width.forEach((w, i) => {
+        const u = i / (width.length - 1)
+        const hw = w ? w + part.extra : part.extra * .45
+        const x = (flutter * 2 + sway * .41 - .032) * u * u
+        const y = .68 - u * (.435 + (part.extra ? .018 : 0) - .08 * air)
+        const z = .352 + part.zOffset + u * (.058 + .22 * walk + .17 * air) + Math.sin(u * Math.PI) * .034
+        part.positions.setXYZ(i * 2, x - hw, y + flutter * u, z)
+        part.positions.setXYZ(i * 2 + 1, x + hw, y - flutter * u, z + flutter * u)
+      })
+      part.positions.needsUpdate = true
+      part.geometry.computeVertexNormals()
+    }
   }
 }
 
@@ -97,7 +105,11 @@ export function buildCharacter() {
   const shadow = groundShadow(root)
   const batch = sculptor()
   dress(hips, batch)
-  const flutterTie = tieBlade(hips, new THREE.MeshStandardMaterial({color: 0x7452f6, side: THREE.DoubleSide}))
+  const flutterTie = tieBlade(
+    hips,
+    new THREE.MeshStandardMaterial({color: 0x7a56f8, roughness: .62, side: THREE.DoubleSide}),
+    new THREE.MeshBasicMaterial({color: 0x201c38, side: THREE.DoubleSide})
+  )
   const face = buildFace(hips, batch)
   const arms = [buildArm(hips, batch, 'left', 1), buildArm(hips, batch, 'right', -1)]
   const legs = [-1, 1].map(sign => buildLeg(hips, facing, batch, sign))
@@ -181,13 +193,17 @@ export function buildCharacter() {
       -.061 * crash + .174 * seat)
     hips.rotation.set(.115 * gait - .105 * air + .073 * crash + .18 * impact - .056 * seat + .16 * slump,
       .07 * sway, -lerp(tilt, fallSide * 1.47, crash))
+    // Subtle squash-and-stretch on takeoff, landing, and idle breathing (1.0 when seated).
+    const breathe = Math.sin(t * 3.1) * .014 * (1 - seat)
+    const squash = (land * .075 - air * .055) * (1 - seat)
+    hips.scale.set(1 + squash + breathe, 1 - squash * 1.15 - breathe * .8, 1 + squash * .6)
     hips.updateMatrix()
     inversePose.copy(hips.matrix).invert()
 
     shadow.position.set(hips.position.x * cosYaw * .85, .036 - root.position.y, -hips.position.x * sinYaw * .85)
     shadow.rotation.z = b.yaw
-    shadow.scale.set(1.10 + air * .19 + crash * .63, .68 + air * .135, 1)
-    shadow.material.opacity = (.30 - air * .115) * (1 - seat)
+    shadow.scale.set(1.16 + air * .19 + crash * .65, .74 + air * .14, 1)
+    shadow.material.opacity = (.38 - air * .12) * (1 - seat)
 
     for (const { sign, thigh, calf, shoe, anchor, pole } of legs) {
       const cycle = b.stride + (sign === 1 ? Math.PI : 0)
@@ -216,17 +232,27 @@ export function buildCharacter() {
       const dz = point.z - root.position.z
       return out.set(dx * cosYaw - dz * sinYaw, y - root.position.y, dx * sinYaw + dz * cosYaw).applyMatrix4(inversePose)
     }
+    let heavy = 0
     for (const arm of arms) {
       const { side, sign, upper, lower, anchor, pole } = arm
       const held = g.items.find(o => o.hand === side && !o.gone)
+      if (held?.kind === 'weight') heavy++
       const timer = b[side]
       const pressed = timer >= .30 && timer > arm.timer
       arm.toss = !held && timer > 0 && (pressed ? arm.held : arm.toss)
       arm.shake = g.stage === 2 && timer > 0 && (timer > .43 || arm.shake && !pressed)
-      grip.set(sign * (.671 + air * .52 + crash * .36), -.237 + air * (1.02 - sign * .17) + crash * .69 + .09 * gait,
-        .09 + sign * swing * .36 + air * (.22 + sign * .12) + Math.sin(t * 3.1 + sign) * .024)
+      // Lively idle hand sway so the character feels ready to spring into chaos.
+      const idleWave = Math.sin(t * 3.1 + sign * 1.1)
+      grip.set(sign * (.695 + .022 * idleWave + air * .52 + crash * .36),
+        -.215 + .028 * Math.cos(t * 3.1) + air * (1.02 - sign * .17) + crash * .69 + .09 * gait,
+        .12 + sign * swing * .37 + air * (.22 + sign * .12) + idleWave * .035)
       if (held) {
         toPose(held, held.y, grip)
+        // When facing away from camera, open the carrying arm slightly outward
+        // so grabbed items remain readable past the torso silhouette.
+        const away = smoothstep(-cosYaw, .15, .85)
+        grip.x += sign * .14 * away
+        grip.y += .08 * away
       } else if (timer > 0) {
         const reach = smoothstep(timer, 0, .23) * (1 - crash)
         if (arm.toss) {
@@ -274,8 +300,8 @@ export function buildCharacter() {
     const focus = currentTarget ?? g.items.find(o => o.hand && !o.gone)
     const close = focus && distance(b, focus) < 3.2
     if (close) toPose(focus, focus.y ?? .84, gesture)
-    const look = close ? clamp(Math.atan2(gesture.x, Math.max(.48, gesture.z)), -.53, .53) : Math.sin(t * 1.27) * .105
-    animate(g, t, { look, close, air, tilt, crash, fallSide, sway, land, gait, seat, cheer, slump })
+    const look = close ? clamp(Math.atan2(gesture.x, Math.max(.48, gesture.z)), -.53, .53) : Math.sin(t * 1.27) * .12
+    animate(g, t, { look, close, air, tilt, crash, fallSide, sway, land, gait, seat, cheer, slump, bite, heavy })
     flutterTie(t, walk, air, tilt)
 
     wasFalling = falling
