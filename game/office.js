@@ -122,7 +122,7 @@ function reception(kit,room) {
   const desk=group(room,.075,0,-4.183)
   const oak=paint('oak','wood'), walnut=paint('walnut','wood')
   const brass=paint('brass','metal'), navy=paint('navy'), black=paint('ink')
-  makeShadow(desk,0,0,3,.63)
+  makeShadow(desk,0,0,3.25,.76,1.0)
   for (const side of [-1,1]) {
     const base=group(desk,side*1.276,0,0)
     block(base,.712,.211,.511,.047,walnut,[0,.106,0])
@@ -135,6 +135,9 @@ function reception(kit,room) {
   block(desk,1.84,.509,.127,.044,walnut,[0,.687,-.066])
   block(desk,3.633,.111,.684,.049,walnut,[0,.937,0])
   block(desk,3.73,.15,.741,.071,oak,[0,1.035,0],null,3)
+  // Brass H.R. desk nameplate perched on the front edge.
+  block(desk,.48,.11,.12,.02,walnut,[.26,1.145,.26],[0,-.12,0])
+  block(desk,.42,.07,.04,.01,brass,[.26,1.15,.31],[0,-.12,0])
   const screen=group(desk,-.934,1.117,-.057,.22,.844)
   block(screen,.457,.044,.286,.019,black,[0,.022,0])
   block(screen,.106,.227,.072,.017,navy,[0,.147,0])
@@ -164,7 +167,7 @@ function cooler(kit,room,root,anims) {
   const {block,group,paint,cyl,sph,tor,makeShadow}=kit
   const at=[-6.68,0,-3.342,.487]
   const g=group(room,...at)
-  makeShadow(g,0,0,.766,.688)
+  makeShadow(g,0,0,.84,.76,.98)
   block(g,.751,1.274,.69,.096,paint('paper'),[0,.637,0],null,2)
   block(g,.699,.118,.64,.055,paint('navy'),[0,.09,0])
   block(g,.527,.456,.071,.032,paint('navy'),[0,.813,.329])
@@ -242,7 +245,7 @@ export function buildOffice(ctx, root, anims) {
   kit.planter(room,6.619,.355,1.304,0,'cream')
   // The overflow tray is kept outside the play area.
   const tray=kit.group(room,6.22,0,2.53,-.28)
-  kit.makeShadow(tray,0,0,.96,.73)
+  kit.makeShadow(tray,0,0,1.04,.80,.96)
   kit.block(tray,.927,.343,.695,.05,kit.paint('navy'),[0,.18,0])
   kit.block(tray,.956,.045,.736,.02,kit.paint('brass','metal'),[0,.349,0])
   for (let i=0;i<4;i++) kit.papers(tray,0,.377+i*.135,0,3,.13*(i%2?1:-1))

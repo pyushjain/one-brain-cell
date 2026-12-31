@@ -34,7 +34,7 @@ export function decor(ctx, palette) {
 
   function planter(parent,x,z,size=1,y=0,color='cream') {
     const g=group(parent,x,y,z,0,size)
-    makeShadow(g,0,0,.57,.53)
+    makeShadow(g,0,0,.62,.58,.96)
     cyl(g,.29,.27,.09,brass,[0,.056,0])
     cyl(g,.365,.28,.53,paint(color),[0,.345,0])
     tor(g,.348,.038,paint(color),[0,.61,0],[Math.PI/2,0,0])
@@ -76,7 +76,7 @@ export function decor(ctx, palette) {
 
   function bookshelf(parent,x,z,yaw=0) {
     const g=group(parent,x,0,z,yaw)
-    makeShadow(g,0,0,1.55,.63)
+    makeShadow(g,0,0,1.62,.68,.98)
     block(g,1.98,2.47,.12,.05,walnut,[0,1.335,-.228])
     for (const side of [-1,1]) block(g,.11,2.56,.54,.044,oak,[side*.94,1.28,0])
     for (const [row,y] of [.165,.76,1.35,1.95,2.55].entries()) {
@@ -97,9 +97,63 @@ export function decor(ctx, palette) {
     return g
   }
 
+  // Cozy bedroom cubby shelf with leaning novels, woven baskets, cactus, and a
+  // smiling pink brain plushie — distinct from the office ring-binder shelf.
+  function bedroomShelf(parent,x,z,yaw=0,night=false) {
+    const g=group(parent,x,0,z,yaw)
+    makeShadow(g,0,0,1.52,.66,.95)
+    const frame=paint(night?0x8a72ab:0xe2a36c,'wood')
+    const back=paint(night?0x5c4e7d:0xf6dfc2)
+    block(g,1.86,2.24,.10,.04,back,[0,1.18,-.22])
+    for (const side of [-1,1]) {
+      block(g,.11,2.30,.52,.04,frame,[side*.88,1.15,0])
+      cyl(g,.05,.04,.16,frame,[side*.82,.08,.18])
+      cyl(g,.05,.04,.16,frame,[side*.82,.08,-.18])
+    }
+    const shelves=[.18,.78,1.38,1.98,2.28]
+    for (const y of shelves) block(g,1.92,.09,.56,.036,frame,[0,y,0])
+
+    // Bottom cubby: two cozy woven fabric storage baskets with handles.
+    for (const s of [-1,1]) {
+      const basketCol=paint(s<0?(night?0x7b6cc7:0xff8f7a):(night?0x5898b8:0x66c7b4),'fabric')
+      block(g,.76,.44,.42,.06,basketCol,[s*.42,.44,.04])
+      block(g,.24,.06,.04,.02,cream,[s*.42,.52,.26])
+    }
+
+    // Second shelf: tilted bedtime novels + mini yellow lamp/trophy.
+    const novelCols=[0xff6b7a,0xffcc4d,0x65caff,0x8b74e8,0x62d99b]
+    for (let i=0;i<5;i++) {
+      const h=.34+.04*(i%3)
+      block(g,.11,h,.34,.02,paint(novelCols[i]),[-.66+i*.135,.82+h*.5,.04],[0,0,i===4?-.24:0])
+    }
+    // Folded cozy quilt stack on right of second shelf.
+    block(g,.54,.14,.38,.05,paint(night?0x9b8ee0:0xffa3b5,'fabric'),[.42,.89,.04])
+    block(g,.48,.12,.36,.05,paint(0xfff1b8,'fabric'),[.42,1.02,.04])
+
+    // Third shelf: smiling pink brain plushie + potted mini cactus!
+    const plush=group(g,-.34,1.61,.05,-.12)
+    const pink=paint(0xff8eb5,'fabric')
+    sph(plush,.19,pink,[0,.01,0],[1.18,.88,.85],12,10)
+    sph(plush,.13,pink,[-.16,.05,.02],[.95,.9,.85],10,8)
+    sph(plush,.13,pink,[.16,.05,.02],[.95,.9,.85],10,8)
+    sph(plush,.12,pink,[0,.13,-.02],[1.1,.85,.8],10,8)
+    for (const s of [-1,1]) sph(plush,.026,ink,[s*.075,.02,.155],null,8,6)
+    // Tiny cactus in terracotta pot
+    cyl(g,.11,.085,.17,paint('coral'),[.46,1.51,.05],null,12)
+    sph(g,.095,paint('leaf'),[.46,1.66,.05],[.85,1.35,.85],10,8)
+    sph(g,.045,paint('gold'),[.46,1.79,.05],null,8,6)
+
+    // Top of shelf: cute framed photo + stack of comics.
+    block(g,.38,.44,.06,.02,paint('gold'),[-.46,2.52,.04],[-.12,.22,0])
+    box(g,.28,.34,.02,paint(0x88dcff),[-.45,2.52,.08],[-.12,.22,0])
+    block(g,.44,.09,.34,.02,paint('coral'),[.36,2.37,.04],[0,.14,0])
+    block(g,.42,.09,.32,.02,paint('teal'),[.34,2.46,.04],[0,-.1,0])
+    return g
+  }
+
   function cabinet(parent,x,z,yaw,width,bays=2,drawers=2) {
     const g=group(parent,x,0,z,yaw)
-    makeShadow(g,0,0,width*.91,.68)
+    makeShadow(g,0,0,width*.95,.74,.98)
     block(g,width-.14,.19,.49,.04,walnut,[0,.095,0])
     block(g,width,.85,.57,.045,paint('navy'),[0,.56,0])
     block(g,width+.106,.114,.676,.052,oak,[0,1,0],null,2)
@@ -126,7 +180,7 @@ export function decor(ctx, palette) {
   function couch(parent,x,z,yaw=0) {
     const sofa=group(parent,x,0,z,yaw)
     const textile=paint('gold','fabric'), ochre=paint(0xe18232,'fabric')
-    makeShadow(sofa,0,0,2.09,1.08)
+    makeShadow(sofa,0,0,2.22,1.18,1.0)
     block(sofa,2.62,.33,1.14,.127,ochre,[0,.322,0],null,2)
     block(sofa,2.68,1.12,.37,.174,ochre,[0,.777,-.454],[-.11,0,0],3)
     for (const s of [-1,1]) {
@@ -139,5 +193,5 @@ export function decor(ctx, palette) {
     block(sofa,.51,.535,.244,.116,paint('coral','fabric'),[.77,.87,.141],[-.28,-.26,-.28],3)
     return sofa
   }
-  return {...ctx,paint,group,wire,panel,block,planter,papers,bookshelf,cabinet,cup,couch}
+  return {...ctx,paint,group,wire,panel,block,planter,papers,bookshelf,bedroomShelf,cabinet,cup,couch}
 }

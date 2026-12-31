@@ -39,6 +39,16 @@ export function parquet(c) {
     c.fillRect(rand()*6.74-3.37,rand()*4-1.33,.012,.024)
   }
 
+  // Storytelling floor details: a scattered resume page & coaster near the spilled props.
+  c.save()
+  c.translate(-2.45,-.36)
+  c.rotate(-.24)
+  rounded(c,-.44,-.33,.88,.66,.04,'#fff7e3','#d9c49e',.02)
+  for(let i=0;i<4;i++) rounded(c,-.32,-.2+i*.11,i===3?.34:.58,.03,.01,'#9ab0bf')
+  c.restore()
+  dot(c,-3.0,1.9,.34,'#ffd88a')
+  dot(c,-3.0,1.9,.27,'#ff9472')
+
   // The morning glow follows the three mullions of the left window.
   c.save()
   c.transform(1,0,.85,1,-5.84,-3.5)

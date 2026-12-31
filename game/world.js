@@ -1,5 +1,6 @@
-import { dressRoom, pizzaCounter } from './roomDetails.js'
-import { skyline } from './roomArt.js'
+import { dressRoom, pizzaCounter, breakfastDetails } from './roomDetails.js'
+import { skyline, plyoFront } from './roomArt.js'
+import { buildAtmosphere } from './atmosphere.js'
 import { print } from './artwork.js'
 import { display, keyboard, handbook } from './officeArt.js'
 import { buildInterviewer } from './interviewer.js'
@@ -12,7 +13,8 @@ import { scenes, interviewer } from './simulation.js'
 // Keep all geometries, materials, and DataTextures scoped per buildWorld(g) call
 // so the parent can safely dispose the entire returned group on stage transitions.
 function createContext() {
-  // Soft cool-indigo radial contact shadow texture (pure Uint8Array, no DOM required)
+  // Soft cool-indigo radial contact shadow texture with a firmer grounded core
+  // so furniture and props stay anchored even on Low (shadow map off).
   const sz = 32
   const shadData = new Uint8Array(sz * sz * 4)
   for (let y = 0; y < sz; y++) {
@@ -20,12 +22,13 @@ function createContext() {
       const dx = (x + 0.5) / sz * 2 - 1
       const dy = (y + 0.5) / sz * 2 - 1
       const r = Math.hypot(dx, dy)
-      const falloff = r >= 1 ? 0 : Math.pow(1 - r * r, 1.8)
+      const falloff = r >= 1 ? 0 : Math.pow(1 - r * r, 1.55)
+      const core = r >= .62 ? 0 : Math.pow(1 - (r / .62) ** 2, 1.4) * .28
       const idx = (y * sz + x) * 4
-      shadData[idx] = 24
-      shadData[idx + 1] = 28
-      shadData[idx + 2] = 56
-      shadData[idx + 3] = Math.round(falloff * 118)
+      shadData[idx] = 22
+      shadData[idx + 1] = 24
+      shadData[idx + 2] = 52
+      shadData[idx + 3] = Math.min(255, Math.round((falloff + core) * 144))
     }
   }
   const shadowTex = new THREE.DataTexture(shadData, sz, sz, THREE.RGBAFormat)
@@ -389,9 +392,14 @@ function buildBedroom(ctx, root, isNight, anims) {
     ? ctx.basic(0xfff2a8)
     : ctx.toon(0xffe896)
   ctx.cyl(dresser, 0.15, 0.24, 0.28, shadeMat, [-0.52, 1.50, 0], null, 14)
-  // Cute piggy bank on dresser
-  ctx.sph(dresser, 0.14, ctx.toon(0xff9eb5), [0.45, 1.25, 0.05], [1.25, 0.95, 0.95], 10, 8)
-  ctx.cyl(dresser, 0.05, 0.05, 0.06, ctx.toon(0xff7d9c), [0.60, 1.25, 0.05], [0, 0, Math.PI / 2], 8)
+  // Cute piggy bank on dresser with ears, snout & coin slot
+  const piggyPink = ctx.gloss(0xff9eb5)
+  ctx.sph(dresser, 0.145, piggyPink, [0.44, 1.26, 0.05], [1.24, 0.96, 0.96], 12, 8)
+  ctx.cyl(dresser, 0.052, 0.052, 0.065, ctx.gloss(0xff7d9c), [0.60, 1.25, 0.05], [0, 0, Math.PI / 2], 10)
+  for (const ez of [-0.065, 0.065]) {
+    ctx.sph(dresser, 0.045, ctx.gloss(0xff7d9c), [0.51, 1.38, 0.05 + ez], [0.6, 1.15, 0.7], 8, 6)
+  }
+  ctx.box(dresser, 0.08, 0.014, 0.02, ctx.toon(0x3a243b), [0.42, 1.40, 0.05])
   root.add(dresser)
 
   // Framed art above dresser + Wall clock
@@ -429,59 +437,82 @@ function buildBedroom(ctx, root, isNight, anims) {
   // Stage 0 has a decorative bed here (since interactive bed goal is only in Stage 5);
   // Stage 5 has a cozy reading armchair + floor lamp here so there aren't two beds!
   if (!isNight) {
-    // Decorative morning bed in left wing (x = -6.95, z = -1.9)
+    // Decorative morning bed in left wing (x = -6.95, z = -1.9) with plush fabric duvet
     const decoBed = new THREE.Group()
     decoBed.position.set(-6.95, 0, -1.9)
-    ctx.makeShadow(root, -6.95, -1.9, 1.05, 1.3, 0.8)
+    ctx.makeShadow(root, -6.95, -1.9, 1.15, 1.38, 0.95)
     const oak = ctx.finish('wood',0xd68c54)
-    ctx.rbox(decoBed, 1.55, 0.34, 2.25, 0.06, oak, [0, 0.28, 0])
-    ctx.rbox(decoBed, 1.62, 1.25, 0.14, 0.05, oak, [0, 0.72, -1.12])
+    const oakInset = ctx.finish('wood',0xbf7542)
+    const sheetMat = ctx.finish('fabric', 0xfff9ee)
+    const quiltMat = ctx.finish('fabric', 0xff776d)
+    const cuffMat = ctx.finish('fabric', 0xfff0a3)
+    const pillowMat = ctx.finish('fabric', 0x99e0ff)
+    ctx.rbox(decoBed, 1.56, 0.34, 2.26, 0.06, oak, [0, 0.28, 0])
+    ctx.rbox(decoBed, 1.62, 1.28, 0.14, 0.05, oak, [0, 0.72, -1.12])
+    ctx.rbox(decoBed, 1.34, 0.74, 0.05, 0.03, oakInset, [0, 0.86, -1.04])
     ctx.rbox(decoBed, 1.62, 0.56, 0.12, 0.05, oak, [0, 0.38, 1.12])
-    ctx.rbox(decoBed, 1.44, 0.26, 2.1, 0.09, ctx.toon(0xfff9ee), [0, 0.55, 0])
-    ctx.rbox(decoBed, 1.48, 0.24, 1.45, 0.1, ctx.toon(0xff7b73), [0, 0.62, 0.32])
-    ctx.rbox(decoBed, 1.48, 0.12, 0.32, 0.05, ctx.toon(0xfff1a8), [0, 0.69, -0.34])
-    ctx.rbox(decoBed, 0.85, 0.22, 0.45, 0.1, ctx.toon(0x9be2ff), [0, 0.75, -0.76], [0.16, 0, 0])
-    for(let i=0;i<4;i++) {
-      ctx.rbox(decoBed,1.463,.144,.326,.069,ctx.finish('fabric',0xff736b),[0,.716,-.104+i*.319],null,2)
+    ctx.rbox(decoBed, 1.46, 0.28, 2.12, 0.12, sheetMat, [0, 0.55, 0], null, 3)
+    // Plump quilted duvet with softly draped side overhangs and tufted puffs.
+    ctx.rbox(decoBed, 1.54, 0.24, 1.46, 0.11, quiltMat, [0, 0.64, 0.32], null, 3)
+    for (const s of [-1, 1]) {
+      ctx.rbox(decoBed, 0.14, 0.34, 1.38, 0.06, quiltMat, [s * 0.76, 0.54, 0.32], [0, 0, s * -0.09], 2)
     }
+    for (let i = 0; i < 4; i++) {
+      ctx.rbox(decoBed, 1.48, 0.145, 0.32, 0.07, quiltMat, [0, 0.74, -0.10 + i * 0.32], null, 2)
+    }
+    ctx.rbox(decoBed, 1.56, 0.14, 0.32, 0.065, cuffMat, [0, 0.73, -0.34], [-0.08, 0, 0], 2)
+    ctx.sph(decoBed, 0.44, pillowMat, [0, 0.79, -0.76], [1.14, 0.36, 0.62], 14, 10)
+    ctx.tor(decoBed, 0.33, 0.025, ctx.toon(0xfff7e6), [0, 0.79, -0.76], [Math.PI / 2 + 0.14, 0, 0], 6, 16)
     for(const side of [-1,1]) {
       ctx.cyl(decoBed,.071,.072,1.42,oak,[side*.761,.716,-1.094])
-      ctx.sph(decoBed,.099,ctx.gloss(0xfac24c),[side*.761,1.446,-1.094])
+      ctx.sph(decoBed,.099,ctx.finish('metal', 0xfac24c),[side*.761,1.446,-1.094])
     }
     root.add(decoBed)
 
     // Little nightstand beside decorative bed
-    ctx.rbox(root, 0.62, 0.62, 0.56, 0.05, ctx.toon(0xf4b678), [-6.95, 0.31, -3.72])
+    ctx.makeShadow(root, -6.95, -3.72, 0.44, 0.42, 0.85)
+    ctx.rbox(root, 0.62, 0.62, 0.56, 0.05, ctx.finish('wood', 0xf0ae6e), [-6.95, 0.31, -3.72])
     ctx.cyl(root, 0.08, 0.14, 0.24, ctx.toon(0xffe066), [-6.95, 0.78, -3.72], null, 12)
   } else {
     // Cozy reading armchair & glowing floor lamp in Stage 5 left wing
     const chair = new THREE.Group()
     chair.position.set(-6.95, 0, -1.5)
     chair.rotation.y = 0.55
-    ctx.makeShadow(root, -6.95, -1.5, 0.78, 0.75, 0.8)
-    const fabric = ctx.toon(0xff9a8b)
-    ctx.rbox(chair, 1.15, 0.42, 1.05, 0.14, fabric, [0, 0.35, 0])
-    ctx.rbox(chair, 1.15, 0.92, 0.28, 0.12, fabric, [0, 0.86, -0.42])
-    ctx.rbox(chair, 0.24, 0.42, 0.95, 0.1, fabric, [-0.52, 0.6, 0.02])
-    ctx.rbox(chair, 0.24, 0.42, 0.95, 0.1, fabric, [0.52, 0.6, 0.02])
+    ctx.makeShadow(root, -6.95, -1.5, 0.85, 0.82, 0.92)
+    const fabric = ctx.finish('fabric', 0xff9a8b)
+    ctx.rbox(chair, 1.15, 0.42, 1.05, 0.14, fabric, [0, 0.35, 0], null, 3)
+    ctx.rbox(chair, 1.15, 0.92, 0.28, 0.12, fabric, [0, 0.86, -0.42], null, 3)
+    ctx.rbox(chair, 0.24, 0.42, 0.95, 0.1, fabric, [-0.52, 0.6, 0.02], null, 2)
+    ctx.rbox(chair, 0.24, 0.42, 0.95, 0.1, fabric, [0.52, 0.6, 0.02], null, 2)
     for (const sx of [-0.42, 0.42]) {
       for (const sz of [-0.36, 0.36]) {
-        ctx.cyl(chair, 0.05, 0.04, 0.18, ctx.toon(0x7c5338), [sx, 0.09, sz], null, 8)
+        ctx.cyl(chair, 0.05, 0.04, 0.18, ctx.finish('wood', 0x7c5338), [sx, 0.09, sz], null, 8)
       }
     }
     root.add(chair)
 
     // Tall warm floor lamp
-    ctx.cyl(root, 0.24, 0.26, 0.06, ctx.gloss(0xf3c669), [-7.1, 0.03, -3.3], null, 12)
-    ctx.cyl(root, 0.035, 0.04, 1.85, ctx.gloss(0xf3c669), [-7.1, 0.96, -3.3], null, 8)
-    ctx.cyl(root, 0.22, 0.36, 0.44, ctx.basic(0xfff1a6), [-7.1, 1.92, -3.3], null, 14)
-    ctx.makeShadow(root, -7.1, -3.3, 0.34, 0.34, 0.7)
+    ctx.cyl(root, 0.24, 0.26, 0.06, ctx.finish('metal', 0xf3c669), [-7.1, 0.03, -3.3], null, 12)
+    ctx.cyl(root, 0.035, 0.04, 1.85, ctx.finish('metal', 0xf3c669), [-7.1, 0.96, -3.3], null, 8)
+    ctx.cyl(root, 0.22, 0.36, 0.44, ctx.finish('light', 0xffe994), [-7.1, 1.92, -3.3], null, 14)
+    ctx.makeShadow(root, -7.1, -3.3, 0.38, 0.38, 0.85)
   }
 
-  // Cute slippers & potted plant in left front corner
+  // Cute plush bunny slippers & potted plant in left front corner
   kit.planter(root, -7.1, 1.8, 1.05, 0, 0xe88d67)
-  for (const dz of [-0.18, 0.18]) {
-    ctx.rbox(root, 0.34, 0.11, 0.18, 0.05, ctx.toon(0xffb5c2), [-6.35, 0.06, 0.6 + dz], [0, 0.25, 0])
+  const slipperMat = ctx.toon(0xffa6bc)
+  const cuffWhite = ctx.toon(0xfff7e6)
+  for (const [dz, yaw] of [[-0.20, 0.28], [0.22, 0.08]]) {
+    const sl = new THREE.Group()
+    sl.position.set(-6.35, 0, 0.6 + dz)
+    sl.rotation.y = yaw
+    ctx.rbox(sl, 0.38, 0.11, 0.20, 0.05, slipperMat, [0, 0.06, 0], null, 2)
+    ctx.sph(sl, 0.11, slipperMat, [0.10, 0.10, 0], [1.15, 0.85, 0.95], 10, 8)
+    ctx.tor(sl, 0.075, 0.028, cuffWhite, [-0.07, 0.12, 0], [Math.PI / 2, 0, 0], 6, 12)
+    for (const ez of [-0.045, 0.045]) {
+      ctx.sph(sl, 0.036, cuffWhite, [0.14, 0.19, ez], [0.6, 1.65, 0.55], 8, 6)
+    }
+    root.add(sl)
   }
 
   // Right Wing (x = 5.9..7.9): Pastel wardrobe, pouf, plant
@@ -507,9 +538,13 @@ function buildBedroom(ctx, root, isNight, anims) {
   ctx.rbox(ward,.314,.118,.026,.012,ctx.toon(0xfff5db),[-.36,2.661,.26])
   root.add(ward)
 
-  // Cozy knitted beanbag pouf + plant on right side
-  ctx.makeShadow(root, 6.95, 0.4, 0.58, 0.58, 0.75)
-  ctx.sph(root, 0.52, ctx.toon(isNight ? 0xffcb69 : 0xff8fab), [6.95, 0.34, 0.4], [1.05, 0.72, 1.05], 14, 10)
+  // Cozy tufted velvet beanbag pouf + plant on right side
+  ctx.makeShadow(root, 6.95, 0.4, 0.64, 0.64, 0.92)
+  const poufMat = ctx.finish('fabric', isNight ? 0xffcb69 : 0xff8fab)
+  const poufTrim = ctx.toon(isNight ? 0xffe4a1 : 0xffb8cc)
+  ctx.sph(root, 0.54, poufMat, [6.95, 0.34, 0.4], [1.06, 0.70, 1.06], 16, 10)
+  ctx.tor(root, 0.47, 0.032, poufTrim, [6.95, 0.53, 0.4], [Math.PI / 2, 0, 0], 6, 18)
+  ctx.sph(root, 0.065, poufTrim, [6.95, 0.71, 0.4], [1, 0.45, 1], 8, 6)
   kit.planter(root, 7.1, 2.25, 1.15, 0, 0xf2a65a)
 
   anims.push((_g, t) => {
@@ -545,7 +580,10 @@ function buildKitchen(ctx, root, isLunch, anims) {
   const kit = dressRoom(ctx,root,'kitchen',isLunch)
 
   if (isLunch) pizzaCounter(kit,root,scenes[3].objects)
-  else buildRug(ctx, root, 0.0, -2.95, 5.2, 1.15, 0xff8a75, 0xfff5de, 0xffd166, false)
+  else {
+    breakfastDetails(kit,root,scenes[1].objects)
+    buildRug(ctx, root, 0.0, -2.95, 5.2, 1.15, 0xff8a75, 0xfff5de, 0xffd166, false)
+  }
 
   // Kitchen window above sink
   buildWindow(ctx, root, {
@@ -585,10 +623,14 @@ function buildKitchen(ctx, root, isLunch, anims) {
   ctx.rbox(root, 1.12, 0.52, 0.05, 0.03, ctx.toon(0x3a3248), [-3.0, 0.42, -3.71])
   ctx.box(root, 0.88, 0.32, 0.02, ctx.basic(0xffb55a), [-3.0, 0.44, -3.68])
   ctx.cyl(root, 0.028, 0.028, 0.95, chrome, [-3.0, 0.74, -3.67], [0, 0, Math.PI / 2], 10)
-  // Stovetop burners
+  // Stovetop burners + cast-iron frying pan with a sizzling fried egg on left burner
   for (const bx of [-3.35, -2.65]) {
     ctx.cyl(root, 0.22, 0.22, 0.03, ctx.toon(0x2f3445), [bx, 1.03, -4.08], null, 14)
   }
+  ctx.cyl(root, 0.24, 0.21, 0.055, ctx.finish('metal', 0x303647), [-3.35, 1.07, -4.08], null, 16)
+  ctx.rbox(root, 0.07, 0.04, 0.28, 0.015, ctx.toon(0x262a38), [-3.54, 1.11, -3.86], [0.18, -0.55, 0])
+  ctx.sph(root, 0.145, ctx.gloss(0xfffdf6), [-3.35, 1.10, -4.08], [1.15, 0.22, 0.96], 12, 8)
+  ctx.sph(root, 0.068, ctx.gloss(0xffc933), [-3.33, 1.135, -4.07], [1, 0.65, 1], 10, 8)
   // Cute red whistling kettle on right burner + animated steam
   ctx.sph(root, 0.22, ctx.gloss(0xff4757), [-2.65, 1.20, -4.08], [1.05, 0.85, 1.05], 12, 10)
   ctx.tor(root, 0.18, 0.03, ctx.toon(0x2d3242), [-2.65, 1.32, -4.08], [0, 0, 0], 6, 14)
@@ -658,27 +700,51 @@ function buildKitchen(ctx, root, isLunch, anims) {
   ctx.sph(fridge, 0.045, ctx.toon(0xff4757), [-0.26, 2.02, 0.55])
   root.add(fridge)
 
-  // Wooden fruit crate on left wing
-  ctx.makeShadow(root, -6.95, 1.2, 0.58, 0.5, 0.75)
-  ctx.rbox(root, 0.85, 0.52, 0.68, 0.04, woodTop, [-6.95, 0.26, 1.2], [0, 0.18, 0])
-  for (const [fx, fz, fc] of [[-7.1, 1.1, 0xff9f1c], [-6.8, 1.12, 0xff4d4d], [-6.95, 1.32, 0x80ed99], [-6.75, 1.34, 0xff9f1c]]) {
-    ctx.sph(root, 0.14, ctx.toon(fc), [fx, 0.56, fz], null, 10, 8)
+  // Slatted rustic produce crate on left wing with apples, oranges & crusty baguette
+  ctx.makeShadow(root, -6.95, 1.2, 0.66, 0.56, 0.92)
+  const crate = new THREE.Group()
+  crate.position.set(-6.95, 0, 1.2)
+  crate.rotation.y = 0.22
+  ctx.rbox(crate, 0.88, 0.48, 0.68, 0.04, ctx.finish('wood', 0xb87a44), [0, 0.24, 0])
+  for (const sy of [0.12, 0.28, 0.44]) {
+    ctx.rbox(crate, 0.92, 0.10, 0.04, 0.015, woodTop, [0, sy, 0.34])
+    ctx.rbox(crate, 0.04, 0.10, 0.72, 0.015, woodTop, [0.44, sy, 0])
   }
+  for (const [fx, fz, fc] of [[-0.20, -0.10, 0xff9f1c], [0.06, -0.08, 0xff4d4d], [-0.14, 0.12, 0x62d97b], [0.16, 0.12, 0xff9f1c]]) {
+    ctx.sph(crate, 0.14, ctx.gloss(fc), [fx, 0.54, fz], [1.04, 0.94, 1.04], 12, 8)
+    ctx.sph(crate, 0.045, ctx.toon(0x3ab86b), [fx + 0.05, 0.66, fz], [1.4, 0.4, 0.7], 6, 6)
+  }
+  // Golden crusty French baguette poking out of the crate
+  ctx.cap(crate, 0.11, 0.56, ctx.toon(0xe6a14c), [0.28, 0.74, -0.06], [0.12, 0.18, -0.34], 10)
+  for (const dy of [-0.14, 0.02, 0.18]) {
+    ctx.rbox(crate, 0.18, 0.028, 0.04, 0.01, ctx.toon(0xffdf99), [0.28 - dy * 0.34, 0.74 + dy, 0.04], [0, 0.18, 0.25])
+  }
+  root.add(crate)
 
-  // Right Wing: Cheerful round cafe breakfast nook table + 2 chairs + sunflower vase
+  // Right Wing: Cheerful round cafe bistro table + chairs + themed centerpiece
   const nook = new THREE.Group()
   nook.position.set(6.95, 0, -0.8)
-  ctx.makeShadow(root, 6.95, -0.8, 0.92, 0.92, 0.75)
-  ctx.cyl(nook, 0.78, 0.78, 0.08, ctx.toon(0xfff7e6), [0, 0.86, 0], null, 20)
+  ctx.makeShadow(root, 6.95, -0.8, 0.98, 0.98, 0.92)
+  ctx.cyl(nook, 0.80, 0.80, 0.09, ctx.toon(0xfff7e6), [0, 0.86, 0], null, 24)
+  if (isLunch) {
+    // Red trattoria cloth runner & cute bottle candle for pizzeria lunch
+    ctx.rbox(nook, 1.56, 0.025, 0.42, 0.01, ctx.toon(0xe53b46), [0, 0.912, 0])
+    ctx.cyl(nook, 0.05, 0.095, 0.28, ctx.gloss(0x2b8f5a), [0, 1.05, 0], null, 12)
+    ctx.cyl(nook, 0.032, 0.032, 0.18, ctx.toon(0xfff6dc), [0, 1.24, 0], null, 10)
+    ctx.sph(nook, 0.042, ctx.finish('light', 0xffdb6e), [0, 1.36, 0], [0.8, 1.4, 0.8], 8, 6)
+  } else {
+    // Vase & bright sunflowers + maple syrup bottle on breakfast table
+    ctx.cyl(nook, 0.09, 0.13, 0.26, ctx.gloss(0x65caff), [0, 1.03, 0], null, 12)
+    for (const [ox, oz] of [[-0.08, 0.05], [0.09, -0.04]]) {
+      ctx.cyl(nook, 0.018, 0.018, 0.22, ctx.toon(0x3ab86b), [ox, 1.24, oz], null, 6)
+      ctx.sph(nook, 0.11, ctx.toon(0xffd23f), [ox, 1.36, oz], [1, 0.7, 1], 8, 6)
+      ctx.sph(nook, 0.05, ctx.toon(0x6b3e26), [ox, 1.38, oz + 0.03], null, 6, 6)
+    }
+    ctx.cyl(nook, 0.055, 0.085, 0.24, ctx.gloss(0xc96a22), [-0.36, 1.02, 0.18], null, 10)
+    ctx.cyl(nook, 0.04, 0.04, 0.06, ctx.gloss(0xffd166), [-0.36, 1.16, 0.18], null, 10)
+  }
   ctx.cyl(nook, 0.08, 0.12, 0.84, ctx.toon(0xff6b57), [0, 0.42, 0], null, 12)
   ctx.cyl(nook, 0.42, 0.46, 0.06, ctx.toon(0xff6b57), [0, 0.03, 0], null, 16)
-  // Vase & bright sunflowers on table
-  ctx.cyl(nook, 0.09, 0.13, 0.26, ctx.toon(0x65caff), [0, 1.03, 0], null, 10)
-  for (const [ox, oz] of [[-0.08, 0.05], [0.09, -0.04]]) {
-    ctx.cyl(nook, 0.018, 0.018, 0.22, ctx.toon(0x3ab86b), [ox, 1.24, oz], null, 6)
-    ctx.sph(nook, 0.11, ctx.toon(0xffd23f), [ox, 1.36, oz], [1, 0.7, 1], 8, 6)
-    ctx.sph(nook, 0.05, ctx.toon(0x6b3e26), [ox, 1.38, oz + 0.03], null, 6, 6)
-  }
   // Cafe stool chair beside table
   ctx.cyl(nook, 0.28, 0.28, 0.07, ctx.toon(0xffd166), [0.05, 0.52, -1.15], null, 14)
   ctx.cyl(nook, 0.04, 0.05, 0.5, ctx.toon(0xfff7e6), [0.05, 0.25, -1.15], null, 8)
@@ -758,11 +824,12 @@ function buildGym(ctx, root, anims) {
   buildFramedArt(ctx, root, -5.2, 1.22, 1.25, 0.82, 0x354259, 0x38bdf8, 'gym')
   const secHand = buildWallClock(ctx, root, 5.2, 1.28, 6, 0, 0xff5e5b)
 
-  // Horizontal dumbbell rack right under the mirror (z = -4.08)
+  // Horizontal kettlebell & dumbbell rack right under the BRAIN GYM marquee (z = -4.08)
   const rack = new THREE.Group()
   rack.position.set(0, 0, -4.08)
-  ctx.makeShadow(root, 0, -4.08, 2.2, 0.38, 0.75)
+  ctx.makeShadow(root, 0, -4.08, 2.3, 0.44, 0.92)
   const steel = ctx.toon(0x2f3b52)
+  const chromeBar = ctx.finish('metal', 0xe4edf7)
   ctx.rbox(rack, 3.8, 0.12, 0.52, 0.03, steel, [0, 0.64, 0])
   ctx.rbox(rack, 3.8, 0.10, 0.58, 0.03, steel, [0, 0.26, 0])
   for (const lx of [-1.72, 0, 1.72]) {
@@ -771,78 +838,101 @@ function buildGym(ctx, root, anims) {
   const plateCols = [0xff5e5b, 0xffd166, 0x38bdf8, 0x45d483, 0xa78bfa]
   for (let i = 0; i < 5; i++) {
     const dx = -1.36 + i * 0.68
-    ctx.cyl(rack, 0.03, 0.03, 0.44, ctx.gloss(0xdbe6f2), [dx, 0.78, 0], [Math.PI / 2, 0, 0], 8)
-    const pm = ctx.toon(plateCols[i])
-    ctx.cyl(rack, 0.13, 0.13, 0.09, pm, [dx, 0.78, -0.17], [Math.PI / 2, 0, 0], 8)
-    ctx.cyl(rack, 0.13, 0.13, 0.09, pm, [dx, 0.78, 0.17], [Math.PI / 2, 0, 0], 8)
+    const pm = ctx.gloss(plateCols[i])
+    // Kettlebell bell + arched loop handle on upper rack
+    ctx.sph(rack, 0.145, pm, [dx, 0.83, 0], [1, 0.92, 1], 12, 10)
+    ctx.tor(rack, 0.09, 0.025, chromeBar, [dx, 0.98, 0], [0, 0, 0], 6, 12)
+    // Chrome dumbbell resting on lower rack shelf
+    ctx.cyl(rack, 0.028, 0.028, 0.44, chromeBar, [dx, 0.39, 0], [Math.PI / 2, 0, 0], 8)
+    ctx.cyl(rack, 0.11, 0.11, 0.08, pm, [dx, 0.39, -0.17], [Math.PI / 2, 0, 0], 8)
+    ctx.cyl(rack, 0.11, 0.11, 0.08, pm, [dx, 0.39, 0.17], [Math.PI / 2, 0, 0], 8)
   }
   root.add(rack)
 
-  // Left Wing: Red Squat Rack / Barbell Station + Plyo Jump Box
+  // Left Wing: Red Squat Rack / Barbell Station + Cushioned Bench + Stenciled Plyo Box
   const squat = new THREE.Group()
   squat.position.set(-7.0, 0, -2.2)
   squat.rotation.y = Math.PI / 2
-  ctx.makeShadow(root, -7.0, -2.2, 0.9, 1.1, 0.85)
-  const redFrame = ctx.toon(0xff4f58)
+  ctx.makeShadow(root, -7.0, -2.2, 1.05, 1.25, 0.95)
+  const redFrame = ctx.gloss(0xff4f58)
   for (const sx of [-0.72, 0.72]) {
     ctx.rbox(squat, 0.12, 2.35, 0.12, 0.03, redFrame, [sx, 1.18, -0.45])
     ctx.rbox(squat, 0.12, 2.35, 0.12, 0.03, redFrame, [sx, 1.18, 0.45])
     ctx.rbox(squat, 0.12, 0.10, 1.15, 0.03, steel, [sx, 0.06, 0])
+    // Safety spotter bar + spare red weight plate pegged to upright
+    ctx.rbox(squat, 0.08, 0.08, 0.94, 0.02, steel, [sx, 0.88, 0])
+    ctx.cyl(squat, 0.22, 0.22, 0.06, ctx.gloss(0xffd166), [sx * 1.15, 0.56, -0.45], [0, 0, Math.PI / 2], 12)
   }
   ctx.rbox(squat, 1.56, 0.12, 0.12, 0.03, redFrame, [0, 2.32, -0.45])
   // Loaded barbell resting on hooks
-  ctx.cyl(squat, 0.032, 0.032, 2.35, ctx.gloss(0xe4edf7), [0, 1.52, 0.45], [0, 0, Math.PI / 2], 10)
+  ctx.cyl(squat, 0.032, 0.032, 2.35, chromeBar, [0, 1.52, 0.45], [0, 0, Math.PI / 2], 10)
   for (const s of [-1, 1]) {
-    ctx.cyl(squat, 0.32, 0.32, 0.08, ctx.toon(0x283247), [s * 0.92, 1.52, 0.45], [0, 0, Math.PI / 2], 14)
-    ctx.cyl(squat, 0.25, 0.25, 0.07, ctx.toon(0x38bdf8), [s * 1.02, 1.52, 0.45], [0, 0, Math.PI / 2], 14)
+    ctx.cyl(squat, 0.32, 0.32, 0.08, ctx.finish('rubber', 0x283247), [s * 0.92, 1.52, 0.45], [0, 0, Math.PI / 2], 14)
+    ctx.cyl(squat, 0.25, 0.25, 0.07, ctx.gloss(0x38bdf8), [s * 1.02, 1.52, 0.45], [0, 0, Math.PI / 2], 14)
   }
+  // Compact cushioned weight bench tucked under rack
+  ctx.rbox(squat, 0.52, 0.14, 1.18, 0.06, ctx.finish('fabric', 0x28354d), [0, 0.48, 0.34], null, 2)
+  for (const bz of [-0.08, 0.76]) ctx.rbox(squat, 0.44, 0.42, 0.09, 0.02, steel, [0, 0.22, bz])
   root.add(squat)
 
-  // Wooden plyo jump box + rolled yoga mats
-  ctx.makeShadow(root, -6.95, 0.75, 0.56, 0.52, 0.75)
-  ctx.rbox(root, 0.85, 0.72, 0.75, 0.05, ctx.toon(0xe0ad72), [-6.95, 0.36, 0.75], [0, 0.12, 0])
-  ctx.rbox(root, 0.26, 0.09, 0.04, 0.02, ctx.toon(0x5c3d2e), [-6.53, 0.52, 0.75], [0, Math.PI / 2 + 0.12, 0])
+  // Stenciled birch plyo jump box + rolled yoga mats
+  ctx.makeShadow(root, -6.95, 0.75, 0.64, 0.58, 0.90)
+  const plyo = new THREE.Group()
+  plyo.position.set(-6.95, 0.36, 0.75)
+  plyo.rotation.y = 0.14
+  ctx.rbox(plyo, 0.85, 0.72, 0.75, 0.05, ctx.finish('wood', 0xe0ad72), [0, 0, 0])
+  ctx.add(plyo, new THREE.PlaneGeometry(0.66, 0.62), print(192, 180, plyoFront, 0xe0ad72, true),
+    [0.428, 0, 0], [0, Math.PI / 2, 0])
+  root.add(plyo)
   for (let i = 0; i < 3; i++) {
-    ctx.cyl(root, 0.12, 0.12, 0.95, ctx.toon([0xff6b8b, 0x38bdf8, 0xd8f84d][i]), [-7.1, 0.48, 2.0 + i * 0.28], [0, 0, 0.08], 10)
+    ctx.cyl(root, 0.12, 0.12, 0.95, ctx.finish('rubber', [0xff6b8b, 0x38bdf8, 0xd8f84d][i]), [-7.1, 0.48, 2.0 + i * 0.28], [0, 0, 0.08], 10)
   }
 
-  // Right Wing: Chunky Cartoon Treadmill + Swaying Yellow Punching Bag
+  // Right Wing: Chunky Cartoon Treadmill + Swaying Yellow Punching Bag + Duffel Bag
   const tread = new THREE.Group()
   tread.position.set(7.0, 0, -2.25)
   tread.rotation.y = -Math.PI / 2
-  ctx.makeShadow(root, 7.0, -2.25, 0.78, 1.12, 0.85)
-  ctx.rbox(tread, 1.08, 0.22, 1.85, 0.06, ctx.toon(0xff7a45), [0, 0.14, 0])
-  ctx.box(tread, 0.82, 0.06, 1.56, ctx.toon(0x283040), [0, 0.24, 0.06])
+  ctx.makeShadow(root, 7.0, -2.25, 0.86, 1.22, 0.95)
+  ctx.rbox(tread, 1.08, 0.22, 1.85, 0.06, ctx.gloss(0xff7a45), [0, 0.14, 0])
+  ctx.box(tread, 0.82, 0.06, 1.56, ctx.finish('rubber', 0x242c3d), [0, 0.24, 0.06])
+  for (let s = -2; s <= 2; s++) {
+    ctx.box(tread, 0.68, 0.008, 0.05, ctx.toon(0x455470), [0, 0.274, 0.06 + s * 0.28])
+  }
   // Console uprights & bright glowing screen
   for (const sx of [-0.46, 0.46]) {
     ctx.rbox(tread, 0.10, 1.32, 0.12, 0.03, steel, [sx, 0.78, -0.72], [0.16, 0, 0])
     ctx.rbox(tread, 0.08, 0.08, 0.65, 0.03, steel, [sx, 1.12, -0.36])
   }
   ctx.rbox(tread, 1.06, 0.48, 0.16, 0.05, steel, [0, 1.46, -0.62], [-0.45, 0, 0])
-  ctx.box(tread, 0.72, 0.28, 0.02, ctx.basic(0x52e5ff), [0, 1.48, -0.53], [-0.45, 0, 0])
+  ctx.box(tread, 0.74, 0.29, 0.02, ctx.finish('light', 0x52e5ff), [0, 1.48, -0.53], [-0.45, 0, 0])
   root.add(tread)
 
   // Hanging punching bag on sturdy floor stand (sways smoothly in update)
   const bagStand = new THREE.Group()
   bagStand.position.set(7.0, 0, 0.95)
-  ctx.makeShadow(root, 7.0, 0.95, 0.68, 0.68, 0.8)
+  ctx.makeShadow(root, 7.0, 0.95, 0.76, 0.76, 0.92)
   ctx.rbox(bagStand, 0.95, 0.10, 0.95, 0.04, steel, [0.15, 0.05, 0])
   ctx.rbox(bagStand, 0.12, 2.35, 0.12, 0.03, steel, [0.52, 1.2, 0])
   ctx.rbox(bagStand, 0.78, 0.12, 0.12, 0.03, steel, [0.22, 2.32, 0])
   const bagPivot = new THREE.Group()
   bagPivot.userData.static=false
   bagPivot.position.set(-0.08, 2.26, 0)
-  ctx.cyl(bagPivot, 0.025, 0.025, 0.32, ctx.gloss(0xdce6f2), [0, -0.16, 0], null, 6)
-  ctx.cap(bagPivot, 0.28, 0.96, ctx.toon(0xffd23f), [0, -0.92, 0], null, 12)
-  ctx.cyl(bagPivot, 0.29, 0.29, 0.16, ctx.toon(0xff5252), [0, -0.68, 0], null, 12)
+  ctx.cyl(bagPivot, 0.025, 0.025, 0.32, chromeBar, [0, -0.16, 0], null, 6)
+  ctx.cap(bagPivot, 0.28, 0.96, ctx.gloss(0xffd23f), [0, -0.92, 0], null, 14)
+  ctx.cyl(bagPivot, 0.292, 0.292, 0.18, ctx.gloss(0xff5252), [0, -0.68, 0], null, 14)
+  ctx.tor(bagPivot, 0.285, 0.022, steel, [0, -0.59, 0], [Math.PI / 2, 0, 0], 6, 14)
+  ctx.tor(bagPivot, 0.285, 0.022, steel, [0, -0.77, 0], [Math.PI / 2, 0, 0], 6, 14)
   bagStand.add(bagPivot)
   root.add(bagStand)
 
-  // Towel & water-bottle cubby at right front
-  ctx.makeShadow(root, 7.05, 2.75, 0.5, 0.5, 0.75)
+  // Towel & water-bottle cubby + sporty red duffel bag at right front
+  ctx.makeShadow(root, 7.05, 2.75, 0.58, 0.58, 0.88)
   ctx.rbox(root, 0.72, 0.92, 0.72, 0.05, ctx.toon(0x38bdf8), [7.05, 0.46, 2.75])
   ctx.cyl(root, 0.11, 0.11, 0.34, ctx.toon(0xffffff), [6.95, 1.03, 2.65], [Math.PI / 2, 0, 0.3], 10)
   ctx.cyl(root, 0.08, 0.08, 0.30, ctx.gloss(0xd8f84d), [7.18, 1.07, 2.86], null, 10)
+  ctx.makeShadow(root, 6.18, 2.42, 0.44, 0.32, 0.82)
+  ctx.cap(root, 0.21, 0.38, ctx.finish('fabric', 0xff5a67), [6.18, 0.22, 2.42], [0, 0.42, Math.PI / 2], 12)
+  ctx.tor(root, 0.16, 0.028, steel, [6.18, 0.38, 2.42], [0, 0.42, 0], 6, 12)
 
   anims.push((_g, t) => {
     secHand.rotation.z = -t * (Math.PI / 30)
@@ -861,6 +951,7 @@ function buildGoalBasket(ctx, parent, x, z) {
   ctx.makeShadow(parent, x, z, 0.64, 0.64, 0.85)
 
   const bodyGroup = new THREE.Group()
+  bodyGroup.userData.static = true
   g.add(bodyGroup)
 
   const wicker = ctx.toon(0xf2c185)
@@ -894,6 +985,7 @@ function buildGoalBasket(ctx, parent, x, z) {
 
   // Muffled alarm tucked inside once dropped in!
   const droppedAlarm = new THREE.Group()
+  droppedAlarm.userData.static = false
   droppedAlarm.position.set(0.02, 0.85, 0.04)
   ctx.cyl(droppedAlarm, 0.18, 0.18, 0.14, ctx.toon(0xff3b47), [0, 0, 0], [Math.PI / 2, 0, 0], 12)
   ctx.sph(droppedAlarm, 0.08, ctx.gloss(0xffd23f), [-0.14, 0.16, 0], null, 8, 6)
@@ -928,19 +1020,29 @@ function buildGoalBasket(ctx, parent, x, z) {
 
 function buildGoalToaster(ctx, parent, x, z) {
   const g = new THREE.Group()
+  g.userData.static = true
   g.position.set(x, 0, z)
-  ctx.makeShadow(parent, x, z, 0.72, 0.56, 0.85)
+  ctx.makeShadow(parent, x, z, 0.80, 0.64, 0.96)
 
   // Compact cheerful kitchen island cart putting the toaster right at hand height (y ~ 0.95)
   const cartMat = ctx.toon(0x5ec9b5)
-  const topMat = ctx.toon(0xe5b378)
-  ctx.rbox(g, 0.96, 0.62, 0.72, 0.05, cartMat, [0, 0.41, 0])
+  const topMat = ctx.finish('wood', 0xe5b378)
+  const chrome = ctx.finish('metal', 0xedf4fc)
+  ctx.rbox(g, 0.96, 0.50, 0.72, 0.05, cartMat, [0, 0.47, 0])
   ctx.rbox(g, 1.06, 0.09, 0.80, 0.03, topMat, [0, 0.75, 0])
-  ctx.rbox(g, 0.76, 0.18, 0.04, 0.02, ctx.toon(0x88e6cf), [0, 0.54, 0.36])
-  ctx.sph(g, 0.038, ctx.gloss(0xffd23f), [0, 0.54, 0.40])
-  for (const sx of [-0.38, 0.38]) {
-    for (const sz of [-0.26, 0.26]) {
-      ctx.cyl(g, 0.05, 0.04, 0.14, topMat, [sx, 0.07, sz], null, 8)
+  // Lower slatted shelf with stacked breakfast plates + hanging tea towel
+  ctx.rbox(g, 0.88, 0.05, 0.64, 0.02, topMat, [0, 0.17, 0])
+  for (let i = 0; i < 3; i++) {
+    ctx.cyl(g, 0.17, 0.15, 0.035, ctx.gloss(i === 1 ? 0xffd166 : 0xfffdf5), [-0.16, 0.21 + i * 0.038, 0.04], null, 12)
+  }
+  ctx.cyl(g, 0.02, 0.02, 0.48, chrome, [-0.54, 0.56, 0], [Math.PI / 2, 0, 0], 8)
+  ctx.rbox(g, 0.05, 0.34, 0.32, 0.02, ctx.toon(0xff7b6b), [-0.55, 0.41, 0])
+  ctx.rbox(g, 0.054, 0.06, 0.32, 0.01, ctx.toon(0xfff6dc), [-0.55, 0.33, 0])
+  ctx.rbox(g, 0.76, 0.18, 0.04, 0.02, ctx.toon(0x88e6cf), [0, 0.56, 0.36])
+  ctx.sph(g, 0.038, ctx.finish('metal', 0xffd23f), [0, 0.56, 0.40])
+  for (const sx of [-0.40, 0.40]) {
+    for (const sz of [-0.28, 0.28]) {
+      ctx.cyl(g, 0.048, 0.042, 0.72, topMat, [sx, 0.36, sz], null, 8)
     }
   }
 
@@ -950,7 +1052,6 @@ function buildGoalToaster(ctx, parent, x, z) {
   g.add(toaster)
 
   const bodyCol = ctx.gloss(0xff6b57)
-  const chrome = ctx.finish('metal', 0xedf4fc)
   ctx.rbox(toaster, 0.66, 0.42, 0.44, 0.12, bodyCol, [0, 0.22, 0], null, 3)
   ctx.rbox(toaster, 0.70, 0.06, 0.48, 0.02, chrome, [0, 0.03, 0])
   // Top chrome plate + two dark bread slots
@@ -961,11 +1062,13 @@ function buildGoalToaster(ctx, parent, x, z) {
 
   // Front push lever & glowing indicator LED (dedicated uncached material for dynamic color)
   const lever = ctx.rbox(toaster, 0.14, 0.06, 0.09, 0.02, ctx.toon(0x2d2438), [0.35, 0.30, 0])
+  lever.userData.static = false
   const ledMat = new THREE.MeshBasicMaterial({ color: 0x52e592 })
   ctx.sph(toaster, 0.032, ledMat, [-0.18, 0.16, 0.225], null, 8, 6)
 
   // Pop-up golden toast slices (revealed when bread is dropped into toaster!)
   const toastGroup = new THREE.Group()
+  toastGroup.userData.static = false
   toastGroup.position.set(0, 0.32, 0)
   toastGroup.visible = false
   const crustMat = ctx.toon(0xb86824)
@@ -1004,8 +1107,10 @@ function buildGoalToaster(ctx, parent, x, z) {
 
 function buildGoalChair(ctx, parent, x, z) {
   const g = new THREE.Group()
+  g.userData.static = true
   g.position.set(x, 0, z)
-  ctx.makeShadow(parent, x, z, 0.68, 0.68, 0.85)
+  // Full grounded shadow keeps the rolling chair anchored even on Low (shadow map off).
+  ctx.makeShadow(parent, x, z, 0.86, 0.82, 1.0)
 
   const chrome = ctx.finish('metal', 0xe4edf7)
   const dark = ctx.toon(0x2d364a)
@@ -1059,16 +1164,23 @@ function buildGoalChair(ctx, parent, x, z) {
 
 function buildGoalBed(ctx, parent, x, z) {
   const g = new THREE.Group()
+  g.userData.static = true
   g.position.set(x, 0, z)
-  ctx.makeShadow(parent, x, z, 1.15, 1.38, 0.85)
+  ctx.makeShadow(parent, x, z, 1.24, 1.48, 0.98)
 
   const wood = ctx.finish('wood', 0xd68c54)
+  const woodInset = ctx.finish('wood', 0xb6703e)
   const brass = ctx.finish('metal', 0xffd23f)
+  const sheetMat = ctx.finish('fabric', 0xfff9ee)
+  const duvetMat = ctx.finish('fabric', 0x6756e6)
+  const cuffMat = ctx.finish('fabric', 0xfff1c2)
+  const stripeMat = ctx.toon(0xffe066)
 
   // Sturdy wooden bedframe (1.62m wide x 2.18m long, headboard at -Z)
   ctx.rbox(g, 1.66, 0.32, 2.20, 0.06, wood, [0, 0.30, 0])
-  // Headboard & footboard
+  // Paneled headboard & footboard
   ctx.rbox(g, 1.72, 1.36, 0.14, 0.06, wood, [0, 0.74, -1.10])
+  ctx.rbox(g, 1.42, 0.76, 0.05, 0.03, woodInset, [0, 0.90, -1.02])
   ctx.rbox(g, 1.72, 0.62, 0.14, 0.05, wood, [0, 0.38, 1.10])
   // Corner posts + brass finials
   for (const sx of [-0.82, 0.82]) {
@@ -1078,18 +1190,25 @@ function buildGoalBed(ctx, parent, x, z) {
     ctx.sph(g, 0.09, brass, [sx, 0.80, 1.10])
   }
 
-  // Bouncy mattress + cozy quilted duvet
+  // Plump velvety mattress + quilted duvet with draped side overhangs & puffy bolsters
   const bounceGroup = new THREE.Group()
+  bounceGroup.userData.static = false
   g.add(bounceGroup)
 
-  ctx.rbox(bounceGroup, 1.54, 0.28, 2.06, 0.10, ctx.toon(0xfff9ee), [0, 0.56, 0], null, 3)
-  ctx.rbox(bounceGroup, 1.58, 0.26, 1.42, 0.12, ctx.toon(0x6d5ce8), [0, 0.64, 0.32], null, 3)
+  ctx.rbox(bounceGroup, 1.56, 0.28, 2.08, 0.12, sheetMat, [0, 0.56, 0], null, 3)
+  ctx.rbox(bounceGroup, 1.62, 0.25, 1.44, 0.12, duvetMat, [0, 0.65, 0.32], null, 3)
+  for (const s of [-1, 1]) {
+    ctx.rbox(bounceGroup, 0.15, 0.36, 1.38, 0.07, duvetMat, [s * 0.80, 0.55, 0.32], [0, 0, s * -0.09], 2)
+  }
+  for (let i = 0; i < 4; i++) {
+    ctx.rbox(bounceGroup, 1.54, 0.15, 0.33, 0.07, duvetMat, [0, 0.75, -0.10 + i * 0.32], null, 2)
+  }
   // Cozy folded sheet cuff + decorative moon-yellow stripe on duvet
-  ctx.rbox(bounceGroup, 1.60, 0.14, 0.30, 0.06, ctx.toon(0xfff2c6), [0, 0.72, -0.34])
-  ctx.rbox(bounceGroup, 1.59, 0.04, 0.16, 0.02, ctx.toon(0xffe066), [0, 0.765, 0.42])
+  ctx.rbox(bounceGroup, 1.64, 0.15, 0.32, 0.07, cuffMat, [0, 0.74, -0.34], [-0.08, 0, 0], 2)
+  ctx.rbox(bounceGroup, 1.60, 0.055, 0.17, 0.025, stripeMat, [0, 0.805, 0.42])
 
-  // Tucked pillow shown when Stage 5 is won!
-  const tuckedPillow = ctx.rbox(bounceGroup, 0.88, 0.24, 0.48, 0.11, ctx.toon(0xa8dcff), [0, 0.78, -0.74], [0.16, 0, 0], 3)
+  // Tucked plush pillow shown when Stage 5 is won!
+  const tuckedPillow = ctx.sph(bounceGroup, 0.46, ctx.finish('fabric', 0xa8dcff), [0, 0.80, -0.74], [1.14, 0.36, 0.64], 14, 10)
   tuckedPillow.visible = false
 
   parent.add(g)
@@ -1184,11 +1303,11 @@ function buildItemProp(ctx, kind) {
     }
   } else if (kind === 'pillow') {
     restHalfH = 0.21
-    shadowR = 0.52
-    const main = ctx.toon(0xa6dcff)
-    const stripe = ctx.toon(0xffffff)
+    shadowR = 0.54
+    const main = ctx.finish('fabric', 0xa6dcff)
+    const stripe = ctx.finish('fabric', 0xffffff)
     const piping = ctx.toon(0xff8fab)
-    ctx.sph(group, 0.44, main, [0, 0, 0], [1.28, 0.46, 0.92], 14, 10)
+    ctx.sph(group, 0.44, main, [0, 0, 0], [1.28, 0.46, 0.92], 16, 10)
     ctx.rbox(group, 0.84, 0.24, 0.56, 0.11, main, [0, 0, 0], null, 3)
     ctx.rbox(group, 0.24, 0.26, 0.58, 0.08, stripe, [0, 0, 0], null, 2)
     // Cute puffy corner tassels
@@ -1383,6 +1502,7 @@ function buildItemProp(ctx, kind) {
     ctx.rbox(group, 0.46, 0.46, 0.46, 0.08, ctx.toon(0xff9f43), [0, 0, 0])
   }
 
+  if (!animate) group.userData.static = true
   return { group, restHalfH, shadowR, animate }
 }
 
@@ -1428,6 +1548,11 @@ export function buildWorld(g) {
   if (stageIdx === 2) {
     npcCtrl = buildInterviewer(ctx, world, interviewer.x, interviewer.z)
   }
+
+  // 3b. Subtle volumetric sunbeams, lamp halos & floating dust motes.
+  const atmo = buildAtmosphere(stageIdx)
+  world.add(atmo.group)
+  anims.push((_s, t) => atmo.update(t))
 
   // 4. Build dynamic item meshes + soft ground contact shadows
   const itemSpecs = g?.items?.length

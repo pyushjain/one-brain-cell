@@ -1,7 +1,7 @@
 import { PointLight } from 'three'
 import { decor } from './decor.js'
 import { print } from './artwork.js'
-import { gymSign, kitchenSign, sleepy, roomFloor, placeSetting, brickwork } from './roomArt.js'
+import { gymSign, kitchenSign, pizzeriaMenu, tileBacksplash, breakfastMat, sleepy, roomFloor, placeSetting, brickwork } from './roomArt.js'
 
 const palette = {
   cream:0xfff2d3, paper:0xfffaf0, brass:0xf6b547, ink:0x21243d, navy:0x233653, oak:0xd48b53,
@@ -9,7 +9,7 @@ const palette = {
 }
 
 export function pizzaCounter(kit,room,objects) {
-  const {paint,block,group,panel,sph}=kit
+  const {paint,block,group,panel,sph,cyl,tor}=kit
   const brick=print(768,360,brickwork,0xca6749,true)
   // Meet the white rail at y = 1.385 without painting over the lower wall.
   for (const x of [-3.48,4.08]) panel(room,4.9,2.08,brick,[x,2.422,-4.455])
@@ -30,11 +30,50 @@ export function pizzaCounter(kit,room,objects) {
     block(box,.16,.046,.018,.009,paint('walnut'),[0,.071,.349])
   }
 
+  // Chalkboard specials menu on the right brick wall underneath the floating shelf.
+  const menu=group(room,3.55,1.67,-4.42)
+  block(menu,1.28,.80,.10,.04,paint('walnut','wood'),[0,0,0])
+  panel(menu,1.16,.68,print(348,204,pizzeriaMenu,0x242c3b),[0,0,.058])
+
+  // Hanging copper cookware rack on the left brick wall.
+  const copper=paint(0xd87b4a,'metal')
+  cyl(room,.024,.024,1.45,paint('ink'),[-3.2,1.92,-4.34],[0,0,Math.PI/2],8)
+  for (const [px,rad] of [[-3.65,.17],[-3.2,.14],[-2.78,.16]]) {
+    cyl(room,.016,.016,.24,copper,[px,1.78,-4.34],null,6)
+    cyl(room,rad,rad,.05,copper,[px,1.58,-4.34],[Math.PI/2,0,0],14)
+    tor(room,rad-.02,.018,paint('brass','metal'),[px,1.58,-4.31],null,6,14)
+  }
+
+  // Parmesan & chili flake shakers on the counter.
+  cyl(room,.06,.06,.16,paint('cream','plastic'),[4.28,1.11,-4.02],null,10)
+  cyl(room,.065,.065,.04,paint('brass','metal'),[4.28,1.20,-4.02],null,10)
+  cyl(room,.058,.058,.15,paint('coral','plastic'),[4.46,1.10,-4.08],null,10)
+  cyl(room,.062,.062,.04,paint('brass','metal'),[4.46,1.19,-4.08],null,10)
+
   const mat=print(320,256,placeSetting,0xffebcb,true)
   for (const [kind,x,z] of objects) {
     if (kind==='book') continue
     const setting=group(room,x,.012,z,kind==='pizza'?-.22:.12)
     panel(setting,1.52,1.216,mat,[0,0,0],[-Math.PI/2,0,0])
+  }
+}
+
+export function breakfastDetails(kit,room,objects) {
+  const {paint,block,group,panel}=kit
+  // Glossy mint-and-cream subway tile backsplash above the morning counters.
+  const tile=print(768,256,tileBacksplash,0xe5f8ef,true)
+  panel(room,10.6,1.16,tile,[0,1.62,-4.455])
+  // Wooden cutting board + butter dish on counter.
+  const board=group(room,-1.52,1.028,-4.12,.08)
+  block(board,.72,.05,.46,.02,paint('oak','wood'),[0,.025,0])
+  block(board,.26,.11,.18,.03,paint(0xffe678),[0,.09,0])
+
+  // Flat woven breakfast mats under the bread & banana pickup spots.
+  const mat=print(288,224,breakfastMat,0xe5b16f,true)
+  for (const [kind,x,z] of objects) {
+    if (kind==='coffee') continue
+    const setting=group(room,x,.012,z,kind==='bread'?.14:-.18)
+    panel(setting,1.38,1.08,mat,[0,0,0],[-Math.PI/2,0,0])
   }
 }
 
@@ -63,11 +102,11 @@ export function dressRoom(ctx, room, theme, later=false) {
     }
     kit.wire(room,garland,.014,paint(later?0x735984:0xb67553))
     kit.planter(room,.931,-4.034,.828,0,later?'gold':'coral')
-    kit.bookshelf(room,-6.16,-4.033,.025)
+    kit.bedroomShelf(room,-6.16,-4.033,.025,later)
     if (later) {
-      // The two practicals give local amber pools within the cool night fill.
+      // Two warm practicals cast amber pools within the cool moonlight fill.
       for(const [x,y,z] of [[2.09,1.458,-3.82],[-7.1,1.88,-3.18]]) {
-        const lamp=new PointLight(0xff9945,4.25,3.8,1.6)
+        const lamp=new PointLight(0xff9d47,5.2,4.6,1.5)
         lamp.position.set(x,y,z)
         room.add(lamp)
       }
@@ -91,15 +130,23 @@ export function dressRoom(ctx, room, theme, later=false) {
     }
     for(let i=0;i<4;i++) kit.cyl(room,.047,.047,.08,brass,[-3.438+i*.296,.855,-3.68],[Math.PI/2,0,0])
     const tray=kit.group(room,-1.43,1.028,-4.12,.11)
-    block(tray,.733,.064,.43,.03,paint('oak','wood'),[0,.038,0])
-    for(let i=0;i<3;i++) kit.sph(tray,.122,paint(later?'coral':'gold'),[i*.204-.207,.167,.051],[1,.951,1])
-    if(later) kit.tor(room,.267,.018,paint(0xd9ae72),[2.8,1.114,-4.06],[Math.PI/2,0,0])
+    if (later) {
+      block(tray,.733,.064,.43,.03,paint('oak','wood'),[0,.038,0])
+      for(let i=0;i<3;i++) kit.sph(tray,.122,paint('coral'),[i*.204-.207,.167,.051],[1,.951,1])
+      kit.tor(room,.267,.018,paint(0xd9ae72),[2.8,1.114,-4.06],[Math.PI/2,0,0])
+      // Warm trattoria pendant glow over the pizza counter.
+      const warm=new PointLight(0xffae5c,3.8,6.2,1.5)
+      warm.position.set(.3,2.2,-3.6)
+      room.add(warm)
+    }
   } else {
     const steel=paint('navy')
     const sign=kit.group(room,0,1.831,-4.398)
-    block(sign,5.175,1.864,.133,.061,steel,[0,0,0])
-    block(sign,5.07,1.776,.072,.027,paint('coral'),[0,0,.065])
-    panel(sign,4.97,1.686,print(768,240,gymSign,0x203654),[0,0,.103])
+    block(sign,5.24,1.92,.133,.065,steel,[0,0,0])
+    // Crisp glowing neon-accent frame around the BRAIN GYM marquee.
+    block(sign,5.12,1.81,.078,.03,paint(0x5ae6ff,'light'),[0,0,.058])
+    block(sign,5.04,1.74,.072,.025,paint('coral'),[0,0,.068])
+    panel(sign,4.96,1.67,print(768,240,gymSign,0x203654),[0,0,.108])
     for(const side of [-1,1]) {
       for(let i=0;i<2;i++) {
         const locker=kit.group(room,side*(2.986+i*.568),0,-4.148)
