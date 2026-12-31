@@ -1,4 +1,4 @@
-import { Group, Sprite, SpriteMaterial } from 'three'
+import { Group, Mesh, MeshBasicMaterial, RingGeometry, Sprite, SpriteMaterial } from 'three'
 import { handshakePoint } from './handshake.js'
 import { handPoint } from './simulation.js'
 import { effectMaps } from './effects-art.js'
@@ -67,6 +67,9 @@ export function createEffects(scene, sound) {
   group.name = 'Action marks'
   scene.add(group)
   const pool = []
+  const ringGeo = new RingGeometry(.52, .86, 24)
+  ringGeo.rotateX(-Math.PI / 2)
+  const rings = []
   let previous, time, kick, strength, sweatAt, trailAt
 
   function reset() {
@@ -74,6 +77,7 @@ export function createEffects(scene, sound) {
     kick = sweatAt = trailAt = -Infinity
     strength = 0
     for (const p of pool) p.sprite.visible = false
+    for (const r of rings) r.mesh.visible = false
   }
   reset()
 
@@ -81,7 +85,7 @@ export function createEffects(scene, sound) {
     if (reduced.matches) return
     let p = pool.find(p=>!p.sprite.visible)
     if (!p) {
-      if (pool.length === 28) return
+      if (pool.length === 56) return
       const sprite = new Sprite(new SpriteMaterial({depthWrite:false, depthTest:false, toneMapped:false}))
       group.add(sprite)
       p = {sprite}
@@ -90,23 +94,55 @@ export function createEffects(scene, sound) {
     Object.assign(p, {kind, start:time, life, size, rotation, vx, vy,
       x:origin.x + dx, y:origin.y + dy, z:origin.z})
     p.sprite.visible = true
-    p.sprite.renderOrder = kind==='eat' || kind==='drink' ? 11 : 10
+    const word = kind==='eat' || kind==='drink' || kind==='bonk' || kind==='nice'
+    p.sprite.renderOrder = word ? 12 : 10
     p.sprite.material.map = maps[kind]
+  }
+
+  function shockwave(origin, maxScale, color = 0xfff6dd, life = .34) {
+    if (reduced.matches) return
+    let r = rings.find(r=>!r.mesh.visible)
+    if (!r) {
+      if (rings.length === 6) return
+      const mesh = new Mesh(ringGeo, new MeshBasicMaterial({
+        color, transparent:true, opacity:.7, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-4
+      }))
+      mesh.renderOrder = 6
+      group.add(mesh)
+      r = {mesh}
+      rings.push(r)
+    }
+    Object.assign(r, {start:time, life, maxScale})
+    r.mesh.visible = true
+    r.mesh.material.color.setHex(color)
+    r.mesh.position.set(origin.x, .042, origin.z)
+    r.mesh.scale.setScalar(.25)
   }
 
   function burst(at, y, size, count, kind = 'star') {
     for (let i = 0; i < count; i++) {
       const a = .2 + (Math.PI - .4) * i / (count - 1)
       const x = Math.cos(a), h = Math.sin(a)
-      mark(kind, at, x*size, y+h*size, size*(i%2 ? .76 : 1), .46+i%3*.055,
-        x*size*1.7, h*size*1.6, x*.4)
+      mark(kind, at, x*size, y+h*size, size*(i%2 ? .76 : 1), .48+i%3*.055,
+        x*size*1.85, h*size*1.75, x*.45)
+    }
+  }
+
+  function confetti(at) {
+    const kinds = ['confA', 'confB', 'confC', 'star']
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 15) * Math.PI
+      const x = Math.cos(a) * (1.2 + (i % 3) * .55)
+      const h = .85 + Math.sin(a) * (1.55 + (i % 2) * .65)
+      mark(kinds[i % kinds.length], at, x*.35, 1.9 + h*.2, .34 + (i%3)*.06, .95 + (i%4)*.12,
+        x*1.55, h*1.25, (i%2?1:-1)*(.6 + (i%3)*.4))
     }
   }
 
   function dust(at, size) {
     for (const side of [-1,1]) {
-      mark('puff', at, side*.32, .14, size, .39, side*.56, .14)
-      mark('puff', at, side*.6, .09, size*.65, .29, side*.65, .09)
+      mark('puff', at, side*.34, .14, size, .41, side*.58, .15)
+      mark('puff', at, side*.62, .09, size*.66, .31, side*.68, .10)
     }
   }
 
@@ -120,59 +156,67 @@ export function createEffects(scene, sound) {
       case 'step':
         sound(side > 0 ? 108 : 126, 48, .065)
         mark('puff', {...at, z:at.z - side*.23*Math.sin(at.yaw) - at.vz*.05},
-          side*.23*Math.cos(at.yaw) - at.vx*.05, .11, .26, .24, -at.vx*.05, .12)
+          side*.23*Math.cos(at.yaw) - at.vx*.05, .11, .28, .25, -at.vx*.05, .12)
         break
       case 'jump':
         sound(170, 620, .22)
-        dust({...at, y:0}, .41)
+        dust({...at, y:0}, .44)
+        shockwave(at, .95, 0xfff5d6, .30)
         break
       case 'land':
         sound(142, 36, .14)
-        dust(at, .54)
-        impact(.04)
+        dust(at, .56)
+        shockwave(at, 1.25, 0xfff3cf, .34)
+        impact(.042)
         break
       case 'fall':
         sound(275, 53, .29)
-        mark('sweat', at, .69, 2.55, .4, .44, .55, .28, .52)
+        mark('sweat', at, .72, 2.58, .44, .48, .58, .30, .52)
         break
       case 'crash':
         sound(123, 32, .19)
-        dust(at, .62)
-        burst(at, .46, .51, 5)
-        impact(.078)
+        dust(at, .66)
+        shockwave(at, 1.55, 0xffdf7a, .40)
+        burst(at, .48, .54, 6)
+        mark('bonk', at, at.x > 0 ? -1.15 : 1.15, 1.55, 1.58, .66, (at.x > 0 ? -.22 : .22), .45, (at.x > 0 ? -.12 : .12))
+        impact(.082)
         break
       case 'throw': sound(394, 63, .18); break
       case 'hit':
         sound(at.kind === 'weight' ? 104 : 214, 43, .13)
-        burst(at, at.kind ? 0 : .94, .33, 3)
-        impact(.028)
+        burst(at, at.kind ? 0 : .94, .35, 3)
+        impact(.03)
         break
       case 'talk':
         sound(187, 291, .16)
-        mark('chirp', at, side*.85, 2.12, .52, .4, side*.28, .08, side<0 ? Math.PI : 0)
+        mark('chirp', at, side*.88, 2.15, .58, .42, side*.30, .09, side<0 ? Math.PI : 0)
         break
       case 'reach':
         sound(480, 215, .072)
-        mark('streak', at, 0, 0, .42, .16, 0, .18, .78)
+        mark('streak', at, 0, 0, .44, .17, 0, .18, .78)
         break
       case 'shake':
         sound(515, 835, .1)
-        burst(at, -.14, .36, 4)
+        burst(at, -.14, .38, 5)
+        mark('nice', at, 0, 1.25, 1.55, .68, 0, .42, -.08)
         break
-      case 'grab': sound(338, 715, .095); burst(at, 0, .32, 3, 'gleam'); break
-      case 'drop': sound(290, 91, .145); burst(at, .1, .41, 4); break
+      case 'grab': sound(338, 715, .095); burst(at, 0, .34, 4, 'gleam'); break
+      case 'drop': sound(290, 91, .145); burst(at, .1, .44, 5); shockwave(at, 1.05, 0x69ff94, .34); break
       case 'eat':
       case 'drink': {
         const direction=at.x>0 ? -1 : 1
         if (event==='drink') sound(223, 612, .2)
         else sound(501, 122, .125)
         // Keep the cue on the inner side of the room, clear of the face.
-        mark(event,at,1.52*direction,1.99,1.82,.72,.27*direction,.44,.14*direction)
+        mark(event,at,1.52*direction,2.04,1.94,.76,.28*direction,.46,.14*direction)
         break
       }
-      case 'progress': burst(at, 2.4, .34, 2, 'gleam'); break
-      case 'win': burst(at, 2.17, .56, 7); break
-      case 'fail': mark('sweat', at, .72, 2.55, .58, .73, .24, -.28, .34); break
+      case 'progress': burst(at, 2.4, .38, 3, 'gleam'); break
+      case 'win':
+        burst(at, 2.17, .58, 7)
+        confetti(at)
+        break
+      case 'fail': mark('sweat', at, .72, 2.55, .62, .76, .24, -.28, .34); break
     }
   }
 
@@ -187,14 +231,14 @@ export function createEffects(scene, sound) {
     if (!reduced.matches && g.phase === 'playing') {
       if (!b.fall && (Math.abs(b.tilt) > .52 || g.clock < 6) && t >= sweatAt) {
         const side = b.tilt < 0 ? 1 : -1
-        mark('sweat', b, side*.7, 2.44, .41, .5, side*.34, .14, side*.36)
-        sweatAt = t + .93
+        mark('sweat', b, side*.72, 2.46, .43, .52, side*.36, .16, side*.36)
+        sweatAt = t + .90
       }
       if (t >= trailAt) {
         for (const o of g.items) {
           if (o.hand || o.gone || o.y < .45 || Math.hypot(o.vx,o.vz) < 3) continue
           const slope = .8*o.vy - .6*o.vz
-          mark('streak', {...o, z:o.z-o.vz*.084}, -o.vx*.084, -o.vy*.084, .54, .145, 0, 0, Math.atan2(slope,o.vx))
+          mark('streak', {...o, z:o.z-o.vz*.084}, -o.vx*.084, -o.vy*.084, .56, .15, 0, 0, Math.atan2(slope,o.vx))
         }
         trailAt = t + .065
       }
@@ -208,11 +252,24 @@ export function createEffects(scene, sound) {
         continue
       }
       const move = u*(2-u)
-      const fall = kind === 'star' || kind === 'sweat' ? .78*u*u : 0
-      sprite.position.set(p.x+p.vx*move, p.y+p.vy*move-fall, p.z)
-      sprite.scale.setScalar(p.size * (.77 + .36*Math.sin(u*Math.PI)))
-      sprite.material.rotation = p.rotation * (kind === 'star' ? 1+u*4 : 1)
-      sprite.material.opacity = Math.min(1, (1-u)*2.2) * (kind === 'puff' ? .75 : 1)
+      const isConfetti = kind.startsWith('conf')
+      const fall = (kind === 'star' || kind === 'sweat' ? .78 : isConfetti ? 1.55 : 0) * u * u
+      const flutter = isConfetti ? Math.sin(u * 14 + p.rotation * 5) * .22 : 0
+      sprite.position.set(p.x + p.vx*move + flutter, p.y + p.vy*move - fall, p.z)
+      sprite.scale.setScalar(p.size * (.76 + .38*Math.sin(u*Math.PI)))
+      sprite.material.rotation = p.rotation * (kind === 'star' || isConfetti ? 1 + u * 5 : 1)
+      sprite.material.opacity = Math.min(1, (1-u)*2.2) * (kind === 'puff' ? .78 : 1)
+    }
+    for (const r of rings) {
+      if (!r.mesh.visible) continue
+      const u = (t - r.start) / r.life
+      if (u >= 1 || reduced.matches) {
+        r.mesh.visible = false
+        continue
+      }
+      const ease = 1 - (1 - u) ** 2
+      r.mesh.scale.setScalar(.25 + ease * r.maxScale)
+      r.mesh.material.opacity = (1 - u) * .68
     }
     // render.js restores the camera each frame before this short impulse.
     const age = t - kick
@@ -225,7 +282,9 @@ export function createEffects(scene, sound) {
 
   function dispose() {
     group.removeFromParent()
+    ringGeo.dispose()
     for (const {sprite} of pool) sprite.material.dispose()
+    for (const {mesh} of rings) mesh.material.dispose()
     for (const map of Object.values(maps)) map.dispose()
   }
   return {update, reset, dispose}

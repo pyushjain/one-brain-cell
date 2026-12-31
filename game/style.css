@@ -169,7 +169,7 @@ dialog .link{padding:.45rem 0;font-size:1.05rem}
 @media(hover:hover){.cmd:hover{background:#fff9e9cc}}
 .cmd:active,.cmd.pressed{transform:translateY(2px);background:var(--ink);color:#fff}
 .cmd kbd{font:1000 .95rem/1.1 Nunito,sans-serif;padding:.3rem .42rem;border-radius:.47rem;border:2px solid var(--ink);background:white;color:var(--ink);min-width:1.9rem;box-shadow:0 .12rem var(--ink)}
-#focus{position:absolute;pointer-events:none;transform:translate(-50%,-100%);width:2.9rem;height:3.2rem;background:var(--ink);clip-path:polygon(25% 0,75% 0,75% 34%,100% 34%,100% 43%,50% 100%,0 43%,0 34%,25% 34%)}
+#focus{position:absolute;pointer-events:none;transform:translate(-50%,-100%);width:2.95rem;height:3.25rem;background:var(--ink);filter:drop-shadow(0 3px 0 #19193066);clip-path:polygon(25% 0,75% 0,75% 34%,100% 34%,100% 43%,50% 100%,0 43%,0 34%,25% 34%)}
 #focus:after{content:"";position:absolute;inset:10% 12% 13%;background:#ffdb29;clip-path:polygon(30% 0,70% 0,70% 44%,100% 44%,50% 100%,0 44%,30% 44%)}
 #focus.near:after{background:#69ff94}
 #notice{bottom:22%;font:400 1.55rem var(--display);animation:pop .2s ease-out}
@@ -217,7 +217,7 @@ dialog .link{padding:.45rem 0;font-size:1.05rem}
  #focus{width:2rem;height:2.3rem}
 }
 @media(max-width:740px) and (orientation:portrait){
- .mission{top:6.6rem;max-width:93vw;min-width:68vw}
+ .mission{top:7.1rem;max-width:93vw;min-width:68vw}
  #objective{font-size:1.34rem}
 }
 @media(max-height:530px) and (orientation:landscape){
@@ -246,7 +246,7 @@ dialog .link{padding:.45rem 0;font-size:1.05rem}
  #hud,.toolbar:has(#menu:not([hidden])){--top:max(.6rem,env(safe-area-inset-top));--controls:calc(var(--base) + 9.7rem)}
  #day,.level img,.timer img{display:none}
  #top .level,#top .timer{padding:.37rem .62rem;margin-left:0}
- .mission{top:4.95rem;padding:.64rem .75rem .4rem}
+ .mission{top:5.35rem;padding:.64rem .75rem .4rem}
  #objective{font-size:1.18rem}
  #hint{padding:.1rem .65rem .2rem;font-size:.79rem}
  .cmd{height:2.75rem}

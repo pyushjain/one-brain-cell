@@ -22,14 +22,22 @@ function effect(from=290,to=490,duration=.09) {
   if (muted || !window.AudioContext) return
   audio ??= new AudioContext()
   if (audio.state==='suspended') audio.resume()
-  const osc=audio.createOscillator(),vol=audio.createGain(),t=audio.currentTime
-  osc.type='triangle'
-  osc.frequency.setValueAtTime(from,t)
-  osc.frequency.exponentialRampToValueAtTime(to,t+duration)
-  vol.gain.setValueAtTime(.12,t)
+  const t=audio.currentTime
+  const vol=audio.createGain()
+  vol.gain.setValueAtTime(.001,t)
+  vol.gain.linearRampToValueAtTime(.11,t+.008)
   vol.gain.exponentialRampToValueAtTime(.001,t+duration)
-  osc.connect(vol).connect(audio.destination)
-  osc.start();osc.stop(t+duration)
+  vol.connect(audio.destination)
+  // Pair a warm body triangle with a light harmonic overtone for toy-like feedback.
+  for (const [type, mult, gain] of [['triangle', 1, 1], ['sine', to > from ? 1.5 : 0.5, .32]]) {
+    const osc=audio.createOscillator(), sub=audio.createGain()
+    osc.type=type
+    osc.frequency.setValueAtTime(Math.max(24, from*mult),t)
+    osc.frequency.exponentialRampToValueAtTime(Math.max(24, to*mult),t+duration)
+    sub.gain.setValueAtTime(gain,t)
+    osc.connect(sub).connect(vol)
+    osc.start(t); osc.stop(t+duration+.01)
+  }
 }
 function soundIcon(){
   $('sound').innerHTML=icon(muted?'mute':'sound')
