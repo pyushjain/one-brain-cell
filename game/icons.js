@@ -1,4 +1,9 @@
 const paths = {
+ star:'<path fill="#ffdb38" stroke-width="2" d="m12 1 3.4 6.7 7.4 1.1-5.4 5.3 1.3 7.4-6.7-3.4-6.7 3.4 1.3-7.4-5.4-5.3 7.4-1.1Z"/>',
+ left:'<path stroke-width="2.1" d="M6 18q-4-3-4-8V8q1-3 3 0l1 3V5a2 2 0 0 1 4 0v5-7a2 2 0 0 1 4 0v7-5a2 2 0 0 1 4 0v8l2-2q3-2 2 2l-5 6v3H6Z"/>',
+ right:'<path stroke-width="2.1" transform="translate(24 0) scale(-1 1)" d="M6 18q-4-3-4-8V8q1-3 3 0l1 3V5a2 2 0 0 1 4 0v5-7a2 2 0 0 1 4 0v7-5a2 2 0 0 1 4 0v8l2-2q3-2 2 2l-5 6v3H6Z"/>',
+ legs:'<path d="M3 4h8l2 7 7 3q2 1 2 4v2H3Zm0 13h18m-7-5-1 2m-3-4-1 2"/>',
+ head:'<circle cx="12" cy="12" r="10"/><path d="M8 9v1m8-1v1m-8 5q4 4 8 0"/>',
  player:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z"/>',
  dice:'<g transform="rotate(14 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3.1" d="M8 8h.01M16 8h.01M12 12h.01M16 16h.01M8 16h.01"/></g>',
  play:'<path d="M5 4Q5 1 8 3L21 11Q22 12 21 13L8 21Q5 23 5 20Z" fill="currentColor"/>',

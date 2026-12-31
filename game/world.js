@@ -1,3 +1,10 @@
+import { dressRoom, pizzaCounter } from './roomDetails.js'
+import { skyline } from './roomArt.js'
+import { print } from './artwork.js'
+import { display, keyboard, handbook } from './officeArt.js'
+import { buildInterviewer } from './interviewer.js'
+import { surface } from './graphics.js'
+import { buildOffice } from './office.js'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { scenes, interviewer } from './simulation.js'
@@ -5,19 +12,6 @@ import { scenes, interviewer } from './simulation.js'
 // Keep all geometries, materials, and DataTextures scoped per buildWorld(g) call
 // so the parent can safely dispose the entire returned group on stage transitions.
 function createContext() {
-  // Bright 4-step toon gradient (no harsh black shadows under Hemisphere + Directional light)
-  const gradData = new Uint8Array([
-    55, 55, 55, 255,
-    93, 93, 93, 255,
-    163, 163, 163, 255,
-    255, 255, 255, 255
-  ])
-  const gradientMap = new THREE.DataTexture(gradData, 4, 1, THREE.RGBAFormat)
-  gradientMap.minFilter = THREE.NearestFilter
-  gradientMap.magFilter = THREE.NearestFilter
-  gradientMap.generateMipmaps = false
-  gradientMap.needsUpdate = true
-
   // Soft cool-indigo radial contact shadow texture (pure Uint8Array, no DOM required)
   const sz = 32
   const shadData = new Uint8Array(sz * sz * 4)
@@ -47,29 +41,14 @@ function createContext() {
   const keyOf = (type, color, extra) =>
     extra ? `${type}:${color}:${JSON.stringify(extra)}` : `${type}:${color}`
 
-  function toon(color, extra) {
-    const key = keyOf('t', color, extra)
-    if (!matCache.has(key)) {
-      matCache.set(key, new THREE.MeshToonMaterial({ color, gradientMap, ...extra }))
-    }
+  function finish(kind, color, extra) {
+    const key = keyOf(kind, color, extra)
+    if (!matCache.has(key)) matCache.set(key, surface(kind, color, extra))
     return matCache.get(key)
   }
 
-  function gloss(color, extra) {
-    const key = keyOf('g', color, extra)
-    if (!matCache.has(key)) {
-      matCache.set(
-        key,
-        new THREE.MeshPhongMaterial({
-          color,
-          specular: 0xe6eef8,
-          shininess: 52,
-          ...extra
-        })
-      )
-    }
-    return matCache.get(key)
-  }
+  const toon = (color, extra) => finish('paint', color, extra)
+  const gloss = (color, extra) => finish('plastic', color, extra)
 
   function basic(color, extra) {
     const key = keyOf('b', color, extra)
@@ -123,7 +102,7 @@ function createContext() {
   const tor = (parent, r, tube, mat, pos, rot, segR = 8, segT = 18) =>
     add(parent, new THREE.TorusGeometry(r, tube, segR, segT), mat, pos, rot)
 
-  return { toon, gloss, basic, makeShadow, add, box, rbox, cyl, sph, cap, tor }
+  return { finish, toon, gloss, basic, makeShadow, add, box, rbox, cyl, sph, cap, tor }
 }
 
 // ---------------------------------------------------------------------------
@@ -193,46 +172,6 @@ function buildDollhouseShell(ctx, theme) {
   return g
 }
 
-function buildPlankFloor(ctx, parent, colors) {
-  // Non-overlapping wood planks at y = 0.004 (top 0.008) clipped cleanly to [-8.08, 8.08]
-  const plankD = 0.86
-  const stepX = 2.72
-  const gap = 0.04
-  const minX = -8.08
-  const maxX = 8.08
-  for (let row = 0; row < 10; row++) {
-    const z = -4.02 + row * 0.9
-    const shift = (row % 2) * (stepX * 0.5)
-    for (let col = -4; col <= 3; col++) {
-      const x0 = Math.max(minX, col * stepX + shift + gap * 0.5)
-      const x1 = Math.min(maxX, (col + 1) * stepX + shift - gap * 0.5)
-      const w = x1 - x0
-      if (w < 0.25) continue
-      const c = colors[(row * 3 + col + 16) % colors.length]
-      ctx.box(parent, w, 0.008, plankD, ctx.toon(c), [(x0 + x1) * 0.5, 0.004, z])
-    }
-  }
-}
-
-function buildCheckerFloor(ctx, parent, c1, c2, tileSize = 1.0) {
-  const cols = Math.floor(16.0 / tileSize)
-  const rows = Math.floor(8.6 / tileSize)
-  const startX = -((cols - 1) * tileSize) * 0.5
-  const startZ = -4.35 + tileSize * 0.5
-  const g1 = new THREE.BoxGeometry(tileSize - 0.025, 0.008, tileSize - 0.025)
-  const m1 = ctx.toon(c1)
-  const m2 = ctx.toon(c2)
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      ctx.add(parent, g1, (r + c) % 2 === 0 ? m1 : m2, [
-        startX + c * tileSize,
-        0.004,
-        startZ + r * tileSize
-      ])
-    }
-  }
-}
-
 function buildRug(ctx, parent, x, z, w, d, mainColor, borderColor, stripeColor, rounded = false) {
   const rg = new THREE.Group()
   rg.position.set(x, 0, z)
@@ -264,73 +203,20 @@ function buildWindow(ctx, parent, opts) {
     skyColor = 0x80d8ff,
     frameColor = 0xffffff,
     curtainColor = null,
-    mode = 'morning', // 'morning' | 'midday' | 'sunset' | 'night' | 'city'
-    blindsColor = null
+    mode = 'morning'
   } = opts
   const wg = new THREE.Group()
   wg.position.set(x, y, -4.48)
 
-  // Sky backdrop strictly in front of back wall (-4.50)
-  ctx.box(wg, w - 0.14, h - 0.14, 0.02, ctx.basic(skyColor), [0, 0, 0.015])
-
   const twinkles = []
-  if (mode === 'morning' || mode === 'midday') {
-    // Cheerful sun + puffy clouds
-    const sunX = mode === 'morning' ? -w * 0.24 : w * 0.22
-    const sunY = mode === 'morning' ? h * 0.18 : h * 0.24
-    ctx.cyl(wg, 0.22, 0.22, 0.02, ctx.basic(0xfff176), [sunX, sunY, 0.035], [Math.PI / 2, 0, 0], 14)
-    const cloudMat = ctx.basic(0xffffff)
-    for (const [cx, cy, s] of [[w * 0.18, -h * 0.08, 1], [-w * 0.12, -h * 0.18, 0.8]]) {
-      ctx.sph(wg, 0.18 * s, cloudMat, [cx, cy, 0.04], [1.3, 0.8, 0.25], 10, 8)
-      ctx.sph(wg, 0.14 * s, cloudMat, [cx - 0.16 * s, cy - 0.03, 0.04], [1.1, 0.75, 0.25], 8, 8)
-      ctx.sph(wg, 0.15 * s, cloudMat, [cx + 0.17 * s, cy - 0.02, 0.04], [1.1, 0.75, 0.25], 8, 8)
-    }
-  } else if (mode === 'sunset') {
-    // Warm golden-hour gradient bands & setting sun
-    ctx.box(wg, w - 0.16, h * 0.45, 0.015, ctx.basic(0xffb56b), [0, -h * 0.22, 0.028])
-    ctx.cyl(wg, 0.28, 0.28, 0.02, ctx.basic(0xffe066), [0, -h * 0.12, 0.04], [Math.PI / 2, 0, 0], 16)
-    ctx.sph(wg, 0.18, ctx.basic(0xffd4b2), [-w * 0.25, h * 0.12, 0.042], [1.7, 0.55, 0.2], 10, 8)
-    ctx.sph(wg, 0.15, ctx.basic(0xffd4b2), [w * 0.26, h * 0.08, 0.042], [1.5, 0.5, 0.2], 10, 8)
-  } else if (mode === 'night') {
-    // Deep starry sky + glowing crescent moon
-    ctx.cyl(wg, 0.23, 0.23, 0.02, ctx.basic(0xfff1a8), [w * 0.2, h * 0.2, 0.035], [Math.PI / 2, 0, 0], 16)
-    ctx.cyl(wg, 0.19, 0.19, 0.022, ctx.basic(skyColor), [w * 0.26, h * 0.24, 0.042], [Math.PI / 2, 0, 0], 16)
-    const starPositions = [
-      [-0.32, 0.26], [-0.14, 0.12], [-0.26, -0.08], [0.02, 0.28],
-      [0.08, -0.15], [0.3, -0.08], [-0.04, 0.04]
-    ]
-    for (const [sx, sy] of starPositions) {
-      const star = ctx.sph(wg, 0.042, ctx.basic(0xfff7c2), [sx * w, sy * h, 0.042], [1, 1, 0.3], 6, 6)
+  const sky = print(512, 320, c=>skyline(c,mode), skyColor)
+  ctx.add(wg,new THREE.PlaneGeometry(w-.074,h-.074),sky,[0,0,.031])
+  if (mode === 'night') {
+    for(const [sx,sy] of [[-.34,.32],[-.22,.16],[-.17,-.01],[.06,.27],[.41,.19]]) {
+      const star=ctx.sph(wg,.031,ctx.basic(0xfff7c2),[sx*w,sy*h,.042],[1,1,.3],8,6)
+      star.userData.static=false
       twinkles.push(star)
     }
-  } else if (mode === 'city') {
-    // Pastel office skyline silhouettes + fluffy cloud
-    const towers = [
-      [-0.35, 0.28, 0.56, 0x99c2f2],
-      [-0.14, 0.24, 0.72, 0x86b2e8],
-      [0.08, 0.30, 0.48, 0xa8cef7],
-      [0.30, 0.26, 0.64, 0x8db8eb]
-    ]
-    for (const [tx, tw, th, tc] of towers) {
-      const bh = (h - 0.16) * th
-      const bw = (w - 0.2) * tw
-      ctx.box(wg, bw, bh, 0.02, ctx.basic(tc), [tx * (w - 0.2), -(h - 0.16) * 0.5 + bh * 0.5, 0.032])
-      // Little sunny tower windows
-      for (let r = 0; r < 3; r++) {
-        ctx.box(wg, bw * 0.22, 0.08, 0.015, ctx.basic(0xe8f6ff), [
-          tx * (w - 0.2) - bw * 0.2,
-          -(h - 0.16) * 0.5 + bh * (0.28 + r * 0.24),
-          0.045
-        ])
-        ctx.box(wg, bw * 0.22, 0.08, 0.015, ctx.basic(0xe8f6ff), [
-          tx * (w - 0.2) + bw * 0.2,
-          -(h - 0.16) * 0.5 + bh * (0.28 + r * 0.24),
-          0.045
-        ])
-      }
-    }
-    ctx.sph(wg, 0.19, ctx.basic(0xffffff), [-w * 0.16, h * 0.28, 0.04], [1.5, 0.7, 0.25], 10, 8)
-    ctx.sph(wg, 0.14, ctx.basic(0xffffff), [w * 0.24, h * 0.24, 0.04], [1.4, 0.65, 0.25], 10, 8)
   }
 
   // Translucent glass diagonal sheen
@@ -348,16 +234,8 @@ function buildWindow(ctx, parent, opts) {
   ctx.box(wg, 0.06, h - 0.1, 0.08, fm, [0, 0, 0.08])
   ctx.box(wg, w - 0.1, 0.06, 0.08, fm, [0, 0.05, 0.08])
 
-  if (blindsColor) {
-    // Raised venetian blind valance at top
-    const bm = ctx.toon(blindsColor)
-    for (let i = 0; i < 3; i++) {
-      ctx.box(wg, w - 0.16, 0.06, 0.08, bm, [0, h * 0.42 - i * 0.08, 0.13], [0.25, 0, 0])
-    }
-  }
-
   if (curtainColor) {
-    const cm = ctx.toon(curtainColor)
+    const cm = ctx.finish('fabric', curtainColor)
     // Curtain rod
     ctx.cyl(wg, 0.028, 0.028, w + 0.65, ctx.gloss(0xf3c669), [0, h * 0.5 + 0.13, 0.18], [0, 0, Math.PI / 2], 10)
     ctx.sph(wg, 0.055, ctx.gloss(0xf3c669), [-w * 0.5 - 0.34, h * 0.5 + 0.13, 0.18])
@@ -366,8 +244,12 @@ function buildWindow(ctx, parent, opts) {
     for (const s of [-1, 1]) {
       ctx.rbox(wg, 0.34, h * 0.56, 0.12, 0.08, cm, [s * (w * 0.5 + 0.1), h * 0.22, 0.18], [0, 0, s * -0.06])
       ctx.rbox(wg, 0.38, h * 0.52, 0.13, 0.08, cm, [s * (w * 0.5 + 0.14), -h * 0.24, 0.18], [0, 0, s * 0.08])
+      for(const pleat of [-.13,0,.13]) {
+        ctx.sph(wg,.099,cm,[s*(w*.5+.112)+pleat,h*.267,.235],[1,h*2.84,.81],12,10)
+        ctx.sph(wg,.109,cm,[s*(w*.5+.137)+pleat,-h*.286,.235],[1,h*2.44,.71],12,10)
+      }
       // Tieback ribbon
-      ctx.rbox(wg, 0.28, 0.07, 0.16, 0.03, ctx.toon(0xfff5d6), [s * (w * 0.5 + 0.12), -0.02, 0.19])
+      ctx.rbox(wg, 0.492, 0.092, 0.32, 0.03, ctx.toon(0xfff5d6), [s * (w * 0.5 + 0.12), -0.02, 0.19])
     }
   }
 
@@ -409,48 +291,12 @@ function buildWallClock(ctx, parent, x, y, hour, minute, rimColor = 0xff6b57) {
   const sPivot = new THREE.Group()
   sPivot.position.set(0, 0, 0.105)
   ctx.box(sPivot, 0.014, 0.24, 0.012, ctx.toon(0xff3b47), [0, 0.09, 0])
+  sPivot.userData.static=false
   cg.add(sPivot)
 
   ctx.cyl(cg, 0.032, 0.032, 0.03, ctx.gloss(0xffd23f), [0, 0, 0.11], [Math.PI / 2, 0, 0], 10)
   parent.add(cg)
   return sPivot
-}
-
-function buildPottedPlant(ctx, parent, x, z, scale = 1, potColor = 0xe07a5f) {
-  const pg = new THREE.Group()
-  pg.position.set(x, 0, z)
-  ctx.makeShadow(parent, x, z, 0.42 * scale, 0.42 * scale, 0.8)
-
-  // Terracotta pot + rim + soil
-  ctx.cyl(pg, 0.28 * scale, 0.20 * scale, 0.46 * scale, ctx.toon(potColor), [0, 0.23 * scale, 0], null, 12)
-  ctx.cyl(pg, 0.31 * scale, 0.29 * scale, 0.09 * scale, ctx.toon(potColor), [0, 0.45 * scale, 0], null, 12)
-  ctx.cyl(pg, 0.25 * scale, 0.25 * scale, 0.04 * scale, ctx.toon(0x5c3d2e), [0, 0.48 * scale, 0], null, 10)
-
-  // Chunky cheerful low-poly foliage leaves
-  const leafMat1 = ctx.toon(0x45c47a)
-  const leafMat2 = ctx.toon(0x2ea365)
-  const stemMat = ctx.toon(0x2d8a55)
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.3
-    const tilt = 0.35 + (i % 2) * 0.25
-    const h = (0.45 + (i % 3) * 0.16) * scale
-    const leafGroup = new THREE.Group()
-    leafGroup.position.set(0, 0.46 * scale, 0)
-    leafGroup.rotation.set(Math.sin(a) * tilt, a, Math.cos(a) * tilt)
-    ctx.cyl(leafGroup, 0.025 * scale, 0.03 * scale, h, stemMat, [0, h * 0.5, 0], null, 6)
-    ctx.sph(
-      leafGroup,
-      0.19 * scale,
-      i % 2 === 0 ? leafMat1 : leafMat2,
-      [0, h, 0],
-      [1.2, 0.42, 0.85],
-      8,
-      6
-    )
-    pg.add(leafGroup)
-  }
-  parent.add(pg)
-  return pg
 }
 
 function buildFramedArt(ctx, parent, x, y, w, h, frameColor, bgColor, motif = 'sun') {
@@ -475,43 +321,6 @@ function buildFramedArt(ctx, parent, x, y, w, h, frameColor, bgColor, motif = 's
   parent.add(fg)
 }
 
-function buildBookshelf(ctx, parent, x, z, rotY, woodColor = 0xd99b66, height = 2.2) {
-  const bg = new THREE.Group()
-  bg.position.set(x, 0, z)
-  bg.rotation.y = rotY
-  ctx.makeShadow(parent, x, z, 0.85, 0.45, 0.8)
-
-  const wm = ctx.toon(woodColor)
-  const w = 1.45, d = 0.48
-  ctx.rbox(bg, w, height, 0.06, 0.02, wm, [0, height * 0.5, -d * 0.46])
-  ctx.rbox(bg, 0.08, height, d, 0.02, wm, [-w * 0.48, height * 0.5, 0])
-  ctx.rbox(bg, 0.08, height, d, 0.02, wm, [w * 0.48, height * 0.5, 0])
-  const shelves = 4
-  const bookColors = [0xff6b6b, 0x4ecdc4, 0xffd166, 0x6b5ce7, 0x56cfe1, 0xff9f43, 0x70d677]
-  for (let i = 0; i <= shelves; i++) {
-    const sy = 0.1 + (i / shelves) * (height - 0.16)
-    ctx.rbox(bg, w, 0.07, d, 0.02, wm, [0, sy, 0])
-    if (i < shelves) {
-      let bx = -w * 0.39
-      for (let b = 0; b < 6; b++) {
-        const bw = 0.11 + ((i + b) % 3) * 0.025
-        const bh = 0.28 + ((i * 2 + b) % 3) * 0.06
-        const lean = b === 5 ? -0.18 : 0
-        ctx.rbox(bg, bw, bh, 0.28, 0.015, ctx.toon(bookColors[(i * 5 + b) % bookColors.length]), [
-          bx + bw * 0.5,
-          sy + 0.04 + bh * 0.5,
-          0.02
-        ], [0, 0, lean])
-        bx += bw + 0.035
-        if (bx > w * 0.34) break
-      }
-    }
-  }
-  parent.add(bg)
-  return bg
-}
-
-// ---------------------------------------------------------------------------
 // Room 1 & 6: Bedroom (Morning 7:00 AM / Night 10:00 PM)
 // ---------------------------------------------------------------------------
 
@@ -537,21 +346,7 @@ function buildBedroom(ctx, root, isNight, anims) {
       }
 
   root.add(buildDollhouseShell(ctx, theme))
-  buildPlankFloor(ctx, root, isNight ? [0xc89060, 0xbd8556, 0xd19a6a] : [0xe8b478, 0xdda568, 0xedc087])
-
-  // Cozy central oval bedroom rug
-  buildRug(
-    ctx,
-    root,
-    0.1,
-    0.25,
-    5.8,
-    3.6,
-    isNight ? 0x9b8ce8 : 0x8de0c6,
-    isNight ? 0xffe49e : 0xffa69e,
-    isNight ? 0xc2b7f7 : 0xfff3d4,
-    true
-  )
+  const kit = dressRoom(ctx,root,'bedroom',isNight)
 
   // Back window
   const win = buildWindow(ctx, root, {
@@ -623,6 +418,7 @@ function buildBedroom(ctx, root, isNight, anims) {
     const py = 3.24 - sag
     if (isNight) {
       const bulb = ctx.sph(root, 0.065, ctx.basic(0xffe985), [px, py, -4.38], null, 8, 6)
+      bulb.userData.static=false
       fairyBulbs.push(bulb)
     } else {
       ctx.cyl(root, 0.0, 0.14, 0.22, ctx.toon(buntingColors[i % buntingColors.length]), [px, py - 0.1, -4.40], [Math.PI, 0, 0], 3)
@@ -637,7 +433,7 @@ function buildBedroom(ctx, root, isNight, anims) {
     const decoBed = new THREE.Group()
     decoBed.position.set(-6.95, 0, -1.9)
     ctx.makeShadow(root, -6.95, -1.9, 1.05, 1.3, 0.8)
-    const oak = ctx.toon(0xd68c54)
+    const oak = ctx.finish('wood',0xd68c54)
     ctx.rbox(decoBed, 1.55, 0.34, 2.25, 0.06, oak, [0, 0.28, 0])
     ctx.rbox(decoBed, 1.62, 1.25, 0.14, 0.05, oak, [0, 0.72, -1.12])
     ctx.rbox(decoBed, 1.62, 0.56, 0.12, 0.05, oak, [0, 0.38, 1.12])
@@ -645,6 +441,13 @@ function buildBedroom(ctx, root, isNight, anims) {
     ctx.rbox(decoBed, 1.48, 0.24, 1.45, 0.1, ctx.toon(0xff7b73), [0, 0.62, 0.32])
     ctx.rbox(decoBed, 1.48, 0.12, 0.32, 0.05, ctx.toon(0xfff1a8), [0, 0.69, -0.34])
     ctx.rbox(decoBed, 0.85, 0.22, 0.45, 0.1, ctx.toon(0x9be2ff), [0, 0.75, -0.76], [0.16, 0, 0])
+    for(let i=0;i<4;i++) {
+      ctx.rbox(decoBed,1.463,.144,.326,.069,ctx.finish('fabric',0xff736b),[0,.716,-.104+i*.319],null,2)
+    }
+    for(const side of [-1,1]) {
+      ctx.cyl(decoBed,.071,.072,1.42,oak,[side*.761,.716,-1.094])
+      ctx.sph(decoBed,.099,ctx.gloss(0xfac24c),[side*.761,1.446,-1.094])
+    }
     root.add(decoBed)
 
     // Little nightstand beside decorative bed
@@ -676,30 +479,38 @@ function buildBedroom(ctx, root, isNight, anims) {
   }
 
   // Cute slippers & potted plant in left front corner
-  buildPottedPlant(ctx, root, -7.1, 1.8, 1.05, 0xe88d67)
+  kit.planter(root, -7.1, 1.8, 1.05, 0, 0xe88d67)
   for (const dz of [-0.18, 0.18]) {
     ctx.rbox(root, 0.34, 0.11, 0.18, 0.05, ctx.toon(0xffb5c2), [-6.35, 0.06, 0.6 + dz], [0, 0.25, 0])
   }
 
   // Right Wing (x = 5.9..7.9): Pastel wardrobe, pouf, plant
   const ward = new THREE.Group()
-  ward.position.set(7.05, 0, -3.15)
-  ward.rotation.y = -Math.PI / 2
+  ward.position.set(6.84, 0, -3.15)
+  ward.rotation.y = -.69
   ctx.makeShadow(root, 7.05, -3.15, 0.7, 1.05, 0.8)
   const wCol = ctx.toon(isNight ? 0x6f7cc4 : 0x76c7e8)
   ctx.rbox(ward, 1.75, 2.35, 0.82, 0.06, wCol, [0, 1.22, 0])
   ctx.rbox(ward, 1.86, 0.12, 0.9, 0.03, ctx.toon(0xfff7e6), [0, 2.42, 0])
-  ctx.box(ward, 0.03, 2.1, 0.04, ctx.toon(0x4b6a88), [0, 1.22, 0.41])
-  ctx.sph(ward, 0.05, ctx.gloss(0xffd23f), [-0.12, 1.25, 0.45])
-  ctx.sph(ward, 0.05, ctx.gloss(0xffd23f), [0.12, 1.25, 0.45])
+  for (const s of [-1,1]) {
+    const paint=ctx.toon(isNight ? 0x8693dc : 0x98d9eb)
+    ctx.rbox(ward,.792,1.688,.061,.03,paint,[s*.412,1.464,.422])
+    for (let k=0;k<3;k++) ctx.rbox(ward,.462,.032,.023,.01,wCol,[s*.412,2.069-k*.083,.452])
+    ctx.rbox(ward,.788,.359,.063,.031,paint,[s*.412,.369,.422])
+    ctx.rbox(ward,.227,.042,.062,.02,ctx.gloss(0xffd23f),[s*.412,.427,.462])
+  }
+  ctx.sph(ward, 0.062, ctx.gloss(0xffd23f), [-0.12, 1.25, 0.477])
+  ctx.sph(ward, 0.062, ctx.gloss(0xffd23f), [0.12, 1.25, 0.477])
   // Storage box on top of wardrobe
   ctx.rbox(ward, 0.62, 0.36, 0.52, 0.04, ctx.toon(0xffc966), [-0.36, 2.66, 0])
+  ctx.rbox(ward,.678,.073,.572,.028,ctx.toon(0xffe697),[-.36,2.843,0])
+  ctx.rbox(ward,.314,.118,.026,.012,ctx.toon(0xfff5db),[-.36,2.661,.26])
   root.add(ward)
 
   // Cozy knitted beanbag pouf + plant on right side
   ctx.makeShadow(root, 6.95, 0.4, 0.58, 0.58, 0.75)
   ctx.sph(root, 0.52, ctx.toon(isNight ? 0xffcb69 : 0xff8fab), [6.95, 0.34, 0.4], [1.05, 0.72, 1.05], 14, 10)
-  buildPottedPlant(ctx, root, 7.1, 2.25, 1.15, 0xf2a65a)
+  kit.planter(root, 7.1, 2.25, 1.15, 0, 0xf2a65a)
 
   anims.push((_g, t) => {
     secHand.rotation.z = -t * (Math.PI / 30)
@@ -723,18 +534,18 @@ function buildBedroom(ctx, root, isNight, anims) {
 function buildKitchen(ctx, root, isLunch, anims) {
   const theme = {
     floorBase: 0xfff4e0,
-    apron: 0x4ca99a,
-    wall: 0xfff0b8,
-    sideWall: 0xfce7a2,
+    apron: isLunch ? 0xc03d37 : 0x4ca99a,
+    wall: isLunch ? 0xffc484 : 0xfff0b8,
+    sideWall: isLunch ? 0xf09e65 : 0xfce7a2,
     trim: 0xffffff,
-    wainscot: 0xf7fbff,
+    wainscot: isLunch ? 0x286d67 : 0xf7fbff,
     wainscotH: 1.35
   }
   root.add(buildDollhouseShell(ctx, theme))
-  buildCheckerFloor(ctx, root, 0xfff9ee, 0xaae6cf, 1.05)
+  const kit = dressRoom(ctx,root,'kitchen',isLunch)
 
-  // Warm coral kitchen runner rug near back counter (flat at y = 0.016)
-  buildRug(ctx, root, 0.0, -2.95, 5.2, 1.15, 0xff8a75, 0xfff5de, 0xffd166, false)
+  if (isLunch) pizzaCounter(kit,root,scenes[3].objects)
+  else buildRug(ctx, root, 0.0, -2.95, 5.2, 1.15, 0xff8a75, 0xfff5de, 0xffd166, false)
 
   // Kitchen window above sink
   buildWindow(ctx, root, {
@@ -744,15 +555,15 @@ function buildKitchen(ctx, root, isLunch, anims) {
     h: 1.45,
     skyColor: isLunch ? 0x62c8ff : 0x8cdbff,
     frameColor: 0xffffff,
-    curtainColor: 0xff6b57,
+    curtainColor: isLunch ? null : 0xff6b57,
     mode: isLunch ? 'midday' : 'morning'
   })
 
   // Back wall cabinetry & butcher-block counters (z = -4.12, front at -3.76 — safely behind z = -3.5)
-  const cabMat = ctx.toon(0x5ec9b5)
-  const doorMat = ctx.toon(0x76d8c5)
-  const woodTop = ctx.toon(0xe0ad72)
-  const chrome = ctx.gloss(0xe4edf7)
+  const cabMat = ctx.toon(isLunch ? 0x105452 : 0x5ec9b5)
+  const doorMat = ctx.toon(isLunch ? 0x23867c : 0x76d8c5)
+  const woodTop = ctx.finish('wood',0xe0ad72)
+  const chrome = ctx.finish('metal', 0xe4edf7)
 
   ctx.rbox(root, 10.6, 0.94, 0.72, 0.04, cabMat, [0, 0.47, -4.12])
   ctx.rbox(root, 10.8, 0.09, 0.78, 0.03, woodTop, [0, 0.98, -4.11])
@@ -763,6 +574,12 @@ function buildKitchen(ctx, root, isLunch, anims) {
     ctx.cyl(root, 0.025, 0.025, 0.16, chrome, [cx + 0.34, 0.56, -3.71], null, 8)
   }
 
+  for (const cx of [-.352,.758]) {
+    for(let i=0;i<3;i++){
+      ctx.rbox(root,1.062,.247,.062,.026,doorMat,[cx,.202+.279*i,-3.74])
+      ctx.rbox(root,.262,.043,.063,.019,chrome,[cx,.23+.279*i,-3.697])
+    }
+  }
   // Retro Oven & Stovetop at x = -3.0
   ctx.rbox(root, 1.45, 0.94, 0.76, 0.04, ctx.toon(0xff6b57), [-3.0, 0.47, -4.10])
   ctx.rbox(root, 1.12, 0.52, 0.05, 0.03, ctx.toon(0x3a3248), [-3.0, 0.42, -3.71])
@@ -829,7 +646,7 @@ function buildKitchen(ctx, root, isLunch, anims) {
   // Left Wing: Chunky retro mint refrigerator + fruit crate
   const fridge = new THREE.Group()
   fridge.position.set(-7.05, 0, -3.1)
-  fridge.rotation.y = Math.PI / 2
+  fridge.rotation.y = .645
   ctx.makeShadow(root, -7.05, -3.1, 0.72, 0.78, 0.85)
   ctx.rbox(fridge, 1.22, 2.48, 1.05, 0.16, ctx.toon(0x88e6cf), [0, 1.26, 0], null, 3)
   ctx.box(fridge, 1.16, 0.03, 0.05, ctx.toon(0x4ea898), [0, 1.62, 0.52])
@@ -868,7 +685,7 @@ function buildKitchen(ctx, root, isLunch, anims) {
   ctx.rbox(nook, 0.46, 0.36, 0.07, 0.03, ctx.toon(0xffd166), [0.05, 0.82, -1.40])
   root.add(nook)
 
-  buildPottedPlant(ctx, root, 7.05, 1.9, 1.05, 0x5ec9b5)
+  kit.planter(root, 7.05, 1.9, 1.05, 0, 0x5ec9b5)
 
   anims.push((_g, t) => {
     secHand.rotation.z = -t * (Math.PI / 30)
@@ -879,164 +696,6 @@ function buildKitchen(ctx, root, isLunch, anims) {
       const s = 0.55 + p * 0.85
       kettleSteam[i].scale.setScalar(s)
       kettleSteam[i].material.opacity = (1 - p) * 0.55
-    }
-  })
-}
-
-// ---------------------------------------------------------------------------
-// Room 3: Office (9:30 AM Interview)
-// ---------------------------------------------------------------------------
-
-function buildOffice(ctx, root, anims) {
-  const theme = {
-    floorBase: 0xd9b587,
-    apron: 0x3b5984,
-    wall: 0xe3f0ff,
-    sideWall: 0xd6e6fa,
-    trim: 0xffffff,
-    wainscot: 0x4f71a3,
-    wainscotH: 1.02
-  }
-  root.add(buildDollhouseShell(ctx, theme))
-  buildPlankFloor(ctx, root, [0xdfb98b, 0xd1aa7b, 0xe5c397])
-
-  // Geometric teal-and-cream office carpet rug
-  buildRug(ctx, root, 0.0, 0.0, 6.4, 3.8, 0x6ac3d9, 0xfff8ea, 0x4d9fb5, false)
-
-  // Panoramic office window with cheerful pastel city skyline
-  buildWindow(ctx, root, {
-    x: -2.4,
-    y: 2.15,
-    w: 3.4,
-    h: 1.85,
-    skyColor: 0x8cd9ff,
-    frameColor: 0xf4f7fc,
-    blindsColor: 0xffffff,
-    mode: 'city'
-  })
-
-  // Startup whiteboard on right back wall with colorful bar chart & sticky notes
-  const wb = new THREE.Group()
-  wb.position.set(2.8, 2.12, -4.45)
-  ctx.rbox(wb, 2.75, 1.52, 0.07, 0.03, ctx.gloss(0xcbd6e6), [0, 0, 0.02])
-  ctx.box(wb, 2.55, 1.34, 0.02, ctx.toon(0xffffff), [0, 0, 0.055])
-  // Ascending bar chart ("SYNERGY!")
-  const bars = [
-    [-0.85, 0.34, 0x65caff],
-    [-0.55, 0.52, 0x70e090],
-    [-0.25, 0.72, 0xffd166],
-    [0.05, 0.96, 0xff6b57]
-  ]
-  for (const [bx, bh, bc] of bars) {
-    ctx.box(wb, 0.2, bh, 0.015, ctx.toon(bc), [bx, -0.45 + bh * 0.5, 0.072])
-  }
-  // Sticky notes on right side of whiteboard
-  const stickies = [
-    [0.58, 0.34, 0xfff176, 0.08],
-    [0.92, 0.32, 0xff9eb5, -0.07],
-    [0.60, -0.04, 0x80ed99, -0.05],
-    [0.94, -0.06, 0x90e0ef, 0.1]
-  ]
-  for (const [sx, sy, sc, sr] of stickies) {
-    ctx.box(wb, 0.24, 0.24, 0.015, ctx.toon(sc), [sx, sy, 0.074], [0, 0, sr])
-  }
-  // Marker tray
-  ctx.box(wb, 1.6, 0.05, 0.12, ctx.gloss(0xb0becf), [0, -0.74, 0.09])
-  ctx.cyl(wb, 0.02, 0.02, 0.18, ctx.toon(0xff4757), [-0.3, -0.70, 0.11], [0, 0, Math.PI / 2], 6)
-  ctx.cyl(wb, 0.02, 0.02, 0.18, ctx.toon(0x3872fd), [0.1, -0.70, 0.11], [0, 0, Math.PI / 2], 6)
-  root.add(wb)
-
-  // Credenza console behind interviewer (z = -4.12, outside playable z = -3.5)
-  const cred = new THREE.Group()
-  cred.position.set(2.8, 0, -4.12)
-  ctx.makeShadow(root, 2.8, -4.12, 1.35, 0.42, 0.75)
-  ctx.rbox(cred, 2.35, 0.88, 0.64, 0.04, ctx.toon(0x526d96), [0, 0.50, 0])
-  ctx.rbox(cred, 2.45, 0.08, 0.70, 0.03, ctx.toon(0xe8c396), [0, 0.96, 0])
-  for (const lx of [-1.02, 1.02]) {
-    ctx.cyl(cred, 0.04, 0.035, 0.12, ctx.gloss(0xdce6f2), [lx, 0.06, 0.2], null, 8)
-    ctx.cyl(cred, 0.04, 0.035, 0.12, ctx.gloss(0xdce6f2), [lx, 0.06, -0.2], null, 8)
-  }
-  // Golden trophy cup + resume folder stack
-  ctx.cyl(cred, 0.12, 0.14, 0.08, ctx.toon(0x3a2d3b), [-0.65, 1.04, 0], null, 10)
-  ctx.cyl(cred, 0.14, 0.07, 0.24, ctx.gloss(0xffd23f), [-0.65, 1.22, 0], null, 12)
-  ctx.tor(cred, 0.08, 0.02, ctx.gloss(0xffd23f), [-0.79, 1.24, 0], [0, 0, 0], 6, 12)
-  ctx.tor(cred, 0.08, 0.02, ctx.gloss(0xffd23f), [-0.51, 1.24, 0], [0, 0, 0], 6, 12)
-  ctx.rbox(cred, 0.44, 0.08, 0.34, 0.02, ctx.toon(0xffd166), [0.55, 1.04, 0.04], [0, 0.12, 0])
-  ctx.rbox(cred, 0.44, 0.08, 0.34, 0.02, ctx.toon(0x80d8ff), [0.58, 1.12, 0.02], [0, -0.08, 0])
-  root.add(cred)
-
-  // Wall clock (9:30 AM)
-  const secHand = buildWallClock(ctx, root, 5.75, 2.55, 9, 30, 0x3872fd)
-
-  // Left Wing: Bubbling office water cooler + filing cabinet + mustard waiting bench
-  const cooler = new THREE.Group()
-  cooler.position.set(-7.05, 0, -3.2)
-  cooler.rotation.y = Math.PI / 2
-  ctx.makeShadow(root, -7.05, -3.2, 0.45, 0.45, 0.8)
-  ctx.rbox(cooler, 0.62, 1.15, 0.58, 0.06, ctx.toon(0xf5f9ff), [0, 0.58, 0])
-  ctx.box(cooler, 0.34, 0.18, 0.06, ctx.toon(0xd3e0f0), [0, 0.88, 0.28])
-  ctx.box(cooler, 0.07, 0.07, 0.08, ctx.toon(0xff4757), [-0.08, 0.96, 0.32])
-  ctx.box(cooler, 0.07, 0.07, 0.08, ctx.toon(0x3872fd), [0.08, 0.96, 0.32])
-  // Translucent blue water jug + animated rising bubbles
-  const jugMat = ctx.gloss(0x66d4ff, { transparent: true, opacity: 0.68 })
-  ctx.cyl(cooler, 0.24, 0.24, 0.58, jugMat, [0, 1.48, 0], null, 14)
-  ctx.sph(cooler, 0.24, jugMat, [0, 1.74, 0], [1, 0.55, 1], 12, 8)
-  const bubbles = []
-  for (let i = 0; i < 3; i++) {
-    bubbles.push(ctx.sph(cooler, 0.04, ctx.basic(0xffffff), [(i - 1) * 0.07, 1.32 + i * 0.14, 0.04], null, 6, 6))
-  }
-  root.add(cooler)
-
-  // Filing cabinet with potted plant on top
-  ctx.makeShadow(root, -7.05, -1.25, 0.52, 0.52, 0.8)
-  ctx.rbox(root, 0.68, 1.28, 0.72, 0.05, ctx.toon(0x65caff), [-7.05, 0.64, -1.25])
-  for (let i = 0; i < 3; i++) {
-    const dy = 0.26 + i * 0.38
-    ctx.rbox(root, 0.05, 0.30, 0.56, 0.02, ctx.toon(0x88d8ff), [-6.70, dy, -1.25])
-    ctx.box(root, 0.04, 0.07, 0.18, ctx.gloss(0xffd23f), [-6.66, dy + 0.04, -1.25])
-  }
-
-  // Cheerful mustard visitor sofa on left front
-  const sofa = new THREE.Group()
-  sofa.position.set(-7.0, 0, 1.35)
-  sofa.rotation.y = Math.PI / 2
-  ctx.makeShadow(root, -7.0, 1.35, 0.65, 1.05, 0.8)
-  const sofaMat = ctx.toon(0xffc947)
-  ctx.rbox(sofa, 1.85, 0.40, 0.92, 0.12, sofaMat, [0, 0.36, 0])
-  ctx.rbox(sofa, 1.85, 0.78, 0.26, 0.10, sofaMat, [0, 0.82, -0.35])
-  ctx.rbox(sofa, 0.22, 0.44, 0.88, 0.08, sofaMat, [-0.84, 0.56, 0.02])
-  ctx.rbox(sofa, 0.22, 0.44, 0.88, 0.08, sofaMat, [0.84, 0.56, 0.02])
-  for (const sx of [-0.74, 0.74]) {
-    ctx.cyl(sofa, 0.045, 0.035, 0.18, ctx.toon(0x4b3b36), [sx, 0.09, 0.32], null, 8)
-    ctx.cyl(sofa, 0.045, 0.035, 0.18, ctx.toon(0x4b3b36), [sx, 0.09, -0.32], null, 8)
-  }
-  root.add(sofa)
-
-  // Right Wing: Office bookshelf + espresso break cart + tall plant
-  buildBookshelf(ctx, root, 7.05, -2.9, -Math.PI / 2, 0xd8a36e, 2.25)
-
-  // Espresso & donut break cart
-  const cart = new THREE.Group()
-  cart.position.set(7.0, 0, -0.15)
-  ctx.makeShadow(root, 7.0, -0.15, 0.62, 0.72, 0.75)
-  ctx.rbox(cart, 0.78, 0.88, 1.05, 0.05, ctx.toon(0xffffff), [0, 0.46, 0])
-  ctx.rbox(cart, 0.84, 0.07, 1.12, 0.03, ctx.toon(0xd8a36e), [0, 0.92, 0])
-  // Mini espresso machine
-  ctx.rbox(cart, 0.38, 0.44, 0.34, 0.05, ctx.gloss(0xff5252), [0.05, 1.17, -0.24])
-  ctx.box(cart, 0.24, 0.18, 0.16, ctx.toon(0x2f3542), [-0.12, 1.08, -0.24])
-  // Open pink donut box
-  ctx.rbox(cart, 0.36, 0.08, 0.36, 0.02, ctx.toon(0xffb5c8), [0, 0.99, 0.26])
-  ctx.tor(cart, 0.06, 0.028, ctx.toon(0xff7aa2), [-0.07, 1.05, 0.22], [Math.PI / 2, 0, 0], 6, 10)
-  ctx.tor(cart, 0.06, 0.028, ctx.toon(0xffe066), [0.08, 1.05, 0.30], [Math.PI / 2, 0, 0], 6, 10)
-  root.add(cart)
-
-  buildPottedPlant(ctx, root, 7.05, 2.05, 1.2, 0x3b6998)
-
-  anims.push((_g, t) => {
-    secHand.rotation.z = -t * (Math.PI / 30)
-    for (let i = 0; i < bubbles.length; i++) {
-      const p = (t * 0.55 + i / bubbles.length) % 1
-      bubbles[i].position.y = 1.26 + p * 0.46
     }
   })
 }
@@ -1056,7 +715,7 @@ function buildGym(ctx, root, anims) {
     wainscotH: 0.72
   }
   root.add(buildDollhouseShell(ctx, theme))
-  buildCheckerFloor(ctx, root, 0x526582, 0x485975, 1.2)
+  dressRoom(ctx,root,'gym')
 
   // Sporty court boundary lines & sprint turf strip (y = 0.010, well below shadows at 0.028)
   const lineMat = ctx.toon(0xd8f84d)
@@ -1094,18 +753,6 @@ function buildGym(ctx, root, anims) {
     frameColor: 0x354259,
     mode: 'sunset'
   })
-
-  // Giant gleaming gym wall mirror in center of back wall
-  const mirror = new THREE.Group()
-  mirror.position.set(0, 1.85, -4.46)
-  ctx.rbox(mirror, 5.1, 1.95, 0.08, 0.03, ctx.toon(0x354259), [0, 0, 0.02])
-  ctx.box(mirror, 4.86, 1.72, 0.02, ctx.gloss(0xcceeff, { shininess: 110 }), [0, 0, 0.065])
-  // Bright diagonal sheen bands across mirror glass
-  const mSheen = ctx.basic(0xffffff, { transparent: true, opacity: 0.36, depthWrite: false })
-  for (const sx of [-1.45, -1.05, 0.85, 1.25]) {
-    ctx.box(mirror, sx === -1.05 || sx === 1.25 ? 0.09 : 0.22, 1.66, 0.01, mSheen, [sx, 0, 0.082], [0, 0, -0.28])
-  }
-  root.add(mirror)
 
   // Motivational poster + gym clock (6:00 PM)
   buildFramedArt(ctx, root, -5.2, 1.22, 1.25, 0.82, 0x354259, 0x38bdf8, 'gym')
@@ -1183,6 +830,7 @@ function buildGym(ctx, root, anims) {
   ctx.rbox(bagStand, 0.12, 2.35, 0.12, 0.03, steel, [0.52, 1.2, 0])
   ctx.rbox(bagStand, 0.78, 0.12, 0.12, 0.03, steel, [0.22, 2.32, 0])
   const bagPivot = new THREE.Group()
+  bagPivot.userData.static=false
   bagPivot.position.set(-0.08, 2.26, 0)
   ctx.cyl(bagPivot, 0.025, 0.025, 0.32, ctx.gloss(0xdce6f2), [0, -0.16, 0], null, 6)
   ctx.cap(bagPivot, 0.28, 0.96, ctx.toon(0xffd23f), [0, -0.92, 0], null, 12)
@@ -1235,6 +883,14 @@ function buildGoalBasket(ctx, parent, x, z) {
   ctx.sph(bodyGroup, 0.24, ctx.toon(0xff7aa2), [-0.18, 0.82, 0.12], [1.1, 0.75, 0.9], 10, 8)
   ctx.sph(bodyGroup, 0.22, ctx.toon(0x65caff), [0.16, 0.84, -0.10], [1.0, 0.8, 1.1], 10, 8)
   ctx.rbox(bodyGroup, 0.22, 0.30, 0.08, 0.04, ctx.toon(0xffe066), [-0.46, 0.70, 0.24], [0.18, -0.5, 0.35])
+
+  const sock = new THREE.Group()
+  sock.position.set(.075,.834,.49)
+  sock.rotation.z=-.174
+  ctx.rbox(sock,.19,.36,.102,.05,ctx.toon(0xfff3dc),[0,-.117,0])
+  ctx.rbox(sock,.269,.144,.127,.058,ctx.toon(0x42afad),[.046,-.281,.013])
+  ctx.rbox(sock,.201,.048,.124,.023,ctx.toon(0xf25262),[0,-.025,.012])
+  bodyGroup.add(sock)
 
   // Muffled alarm tucked inside once dropped in!
   const droppedAlarm = new THREE.Group()
@@ -1293,8 +949,8 @@ function buildGoalToaster(ctx, parent, x, z) {
   toaster.position.set(0, 0.79, 0)
   g.add(toaster)
 
-  const bodyCol = ctx.gloss(0xff6b57, { shininess: 90 })
-  const chrome = ctx.gloss(0xedf4fc, { shininess: 120 })
+  const bodyCol = ctx.gloss(0xff6b57)
+  const chrome = ctx.finish('metal', 0xedf4fc)
   ctx.rbox(toaster, 0.66, 0.42, 0.44, 0.12, bodyCol, [0, 0.22, 0], null, 3)
   ctx.rbox(toaster, 0.70, 0.06, 0.48, 0.02, chrome, [0, 0.03, 0])
   // Top chrome plate + two dark bread slots
@@ -1351,10 +1007,10 @@ function buildGoalChair(ctx, parent, x, z) {
   g.position.set(x, 0, z)
   ctx.makeShadow(parent, x, z, 0.68, 0.68, 0.85)
 
-  const chrome = ctx.gloss(0xe4edf7)
+  const chrome = ctx.finish('metal', 0xe4edf7)
   const dark = ctx.toon(0x2d364a)
-  const cushion = ctx.toon(0x3872fd)
-  const cushionLight = ctx.toon(0x5d96ff)
+  const cushion = ctx.finish('fabric', 0x203a84)
+  const cushionLight = ctx.finish('fabric', 0x4389f0)
 
   // 5-star rolling base + casters
   for (let i = 0; i < 5; i++) {
@@ -1372,15 +1028,19 @@ function buildGoalChair(ctx, parent, x, z) {
   swivel.rotation.y = 0.55 // angled warmly toward center/interviewer
   g.add(swivel)
 
-  ctx.rbox(swivel, 0.88, 0.18, 0.84, 0.08, cushion, [0, 0.62, 0], null, 3)
-  ctx.rbox(swivel, 0.74, 0.06, 0.70, 0.03, cushionLight, [0, 0.71, 0])
-  ctx.rbox(swivel, 0.82, 0.84, 0.18, 0.08, cushion, [0, 1.12, -0.36], [-0.1, 0, 0], 3)
-  ctx.rbox(swivel, 0.66, 0.64, 0.06, 0.03, cushionLight, [0, 1.12, -0.26], [-0.1, 0, 0])
+  ctx.rbox(swivel, .98, .2, .92, .097, cushion, [0, 0.62, 0], null, 3)
+  ctx.rbox(swivel, .90, .126, .859, .06, cushionLight, [0, 0.71, 0])
+  ctx.rbox(swivel, .975, .89, .227, .11, cushion, [0, 1.12, -0.36], [-0.1, 0, 0], 3)
+  for (let i=0;i<3;i++) {
+    ctx.rbox(swivel,.848,.228,.173,.075,cushionLight,[0,.931+.224*i,-.253-i*.023],[-.1,0,0])
+  }
+  ctx.rbox(swivel,.28,.036,.027,.012,ctx.gloss(0xffc142),[0,1.504,-.243],[-.1,0,0])
+  swivel.userData.static=true
 
   // Curved armrests
   for (const s of [-1, 1]) {
-    ctx.rbox(swivel, 0.08, 0.32, 0.08, 0.03, dark, [s * 0.46, 0.78, -0.06])
-    ctx.rbox(swivel, 0.12, 0.07, 0.54, 0.03, dark, [s * 0.46, 0.94, 0.02])
+    ctx.rbox(swivel, 0.08, 0.32, 0.08, 0.03, dark, [s * 0.514, 0.78, -0.06])
+    ctx.rbox(swivel, 0.12, 0.07, 0.54, 0.03, dark, [s * 0.514, 0.94, 0.02])
   }
 
   parent.add(g)
@@ -1402,8 +1062,8 @@ function buildGoalBed(ctx, parent, x, z) {
   g.position.set(x, 0, z)
   ctx.makeShadow(parent, x, z, 1.15, 1.38, 0.85)
 
-  const wood = ctx.toon(0xd68c54)
-  const brass = ctx.gloss(0xffd23f)
+  const wood = ctx.finish('wood', 0xd68c54)
+  const brass = ctx.finish('metal', 0xffd23f)
 
   // Sturdy wooden bedframe (1.62m wide x 2.18m long, headboard at -Z)
   ctx.rbox(g, 1.66, 0.32, 2.20, 0.06, wood, [0, 0.30, 0])
@@ -1449,153 +1109,12 @@ function buildGoalBed(ctx, parent, x, z) {
 }
 
 // ---------------------------------------------------------------------------
-// Stage 2 Cute Interviewer NPC (exact interviewer.x, interviewer.z)
-// ---------------------------------------------------------------------------
-
-function buildInterviewer(ctx, parent, x, z) {
-  const g = new THREE.Group()
-  g.position.set(x, 0, z)
-  ctx.makeShadow(parent, x, z, 0.68, 0.62, 0.88)
-
-  const bodyRoot = new THREE.Group()
-  bodyRoot.rotation.y = -0.58
-  g.add(bodyRoot)
-
-  const skin = ctx.toon(0xffcf9e)
-  const blush = ctx.toon(0xff968a)
-  const blazer = ctx.toon(0x366799)
-  const trousers = ctx.toon(0x2d3a59)
-  const shirt = ctx.toon(0xffffff)
-  const tie = ctx.toon(0xff5252)
-  const hair = ctx.toon(0x472d38)
-  const shoe = ctx.toon(0x252232)
-
-  // Cute shoes & legs
-  for (const s of [-1, 1]) {
-    ctx.rbox(bodyRoot, 0.22, 0.14, 0.36, 0.06, shoe, [s * 0.18, 0.07, 0.06])
-    ctx.cap(bodyRoot, 0.12, 0.44, trousers, [s * 0.18, 0.42, 0])
-  }
-
-  // Torso (smart blazer, crisp collar, coral tie, gold name badge)
-  const torso = new THREE.Group()
-  torso.position.set(0, 0.72, 0)
-  bodyRoot.add(torso)
-
-  ctx.rbox(torso, 0.72, 0.74, 0.44, 0.16, blazer, [0, 0.38, 0], null, 3)
-  ctx.box(torso, 0.24, 0.50, 0.04, shirt, [0, 0.44, 0.21])
-  ctx.rbox(torso, 0.11, 0.40, 0.05, 0.02, tie, [0, 0.40, 0.235])
-  ctx.rbox(torso, 0.14, 0.09, 0.04, 0.02, ctx.gloss(0xffd23f), [-0.20, 0.52, 0.225]) // name badge
-
-  // Left arm holding wooden clipboard
-  const leftArm = new THREE.Group()
-  leftArm.position.set(0.42, 0.62, 0)
-  leftArm.rotation.set(-0.55, 0, -0.22)
-  ctx.cap(leftArm, 0.10, 0.36, blazer, [0, -0.22, 0])
-  ctx.sph(leftArm, 0.11, skin, [0, -0.46, 0.04])
-  // Clipboard with resume paper
-  ctx.rbox(leftArm, 0.36, 0.46, 0.04, 0.02, ctx.toon(0xc68249), [0, -0.46, 0.14], [0.45, 0, 0])
-  ctx.box(leftArm, 0.28, 0.36, 0.02, shirt, [0, -0.45, 0.17], [0.45, 0, 0])
-  ctx.box(leftArm, 0.16, 0.06, 0.04, ctx.gloss(0xdce6f2), [0, -0.26, 0.24], [0.45, 0, 0])
-  torso.add(leftArm)
-
-  // Right arm extended warmly for handshake!
-  const rightArm = new THREE.Group()
-  rightArm.position.set(-0.42, 0.62, 0)
-  ctx.cap(rightArm, 0.10, 0.38, blazer, [0, -0.22, 0])
-  ctx.sph(rightArm, 0.115, skin, [0, -0.48, 0.03])
-  torso.add(rightArm)
-
-  // Expressive round cartoon head (~top around y = 2.28m to match 2.45m hero!)
-  const head = new THREE.Group()
-  head.position.set(0, 0.86, 0)
-  torso.add(head)
-
-  ctx.cyl(head, 0.11, 0.12, 0.18, skin, [0, 0.02, 0], null, 10)
-  ctx.sph(head, 0.38, skin, [0, 0.38, 0], [1.02, 1.0, 0.96], 16, 12)
-  // Cute ears
-  ctx.sph(head, 0.09, skin, [-0.37, 0.36, 0], null, 8, 6)
-  ctx.sph(head, 0.09, skin, [0.37, 0.36, 0], null, 8, 6)
-  // Neat cheerful hair cap + stylish front quiff
-  ctx.sph(head, 0.40, hair, [0, 0.48, -0.05], [1.02, 0.88, 1.0], 14, 10)
-  ctx.sph(head, 0.19, hair, [-0.14, 0.72, 0.16], [1.35, 0.68, 0.85], 10, 8)
-  ctx.sph(head, 0.16, hair, [0.16, 0.70, 0.14], [1.1, 0.65, 0.8], 10, 8)
-
-  // Big friendly eyes + tortoiseshell round glasses!
-  const white = ctx.basic(0xffffff)
-  const pupil = ctx.basic(0x1b192b)
-  const glassFrame = ctx.toon(0x523428)
-  for (const s of [-1, 1]) {
-    ctx.sph(head, 0.095, white, [s * 0.14, 0.41, 0.32], [1, 1.12, 0.45], 10, 8)
-    ctx.sph(head, 0.048, pupil, [s * 0.135, 0.40, 0.36], [1, 1.15, 0.4], 8, 6)
-    ctx.sph(head, 0.018, white, [s * 0.12, 0.43, 0.38], null, 6, 6)
-    ctx.tor(head, 0.125, 0.022, glassFrame, [s * 0.145, 0.41, 0.35], [0, 0, 0], 6, 16)
-    // Eyebrow
-    ctx.rbox(head, 0.14, 0.036, 0.03, 0.015, hair, [s * 0.15, 0.56, 0.34], [0, 0, s * -0.1])
-    // Rosy cheek
-    ctx.sph(head, 0.065, blush, [s * 0.24, 0.29, 0.31], [1.2, 0.7, 0.35], 8, 6)
-  }
-  ctx.box(head, 0.07, 0.024, 0.024, glassFrame, [0, 0.42, 0.36]) // glasses bridge
-  ctx.sph(head, 0.052, ctx.toon(0xf5a676), [0, 0.34, 0.38], [1, 0.85, 0.8], 8, 6) // nose
-
-  // Animated cheerful smile
-  const mouth = ctx.rbox(head, 0.16, 0.06, 0.04, 0.02, ctx.toon(0x471d32), [0, 0.22, 0.35])
-
-  parent.add(g)
-  let shakeTime = null
-
-  return {
-    group: g,
-    update(state, t) {
-      // Gently turn toward the player (clamped so interviewer stays nicely visible to camera)
-      const b = state.body
-      const baseYaw = -0.58
-      if (b) {
-        const targetYaw = Math.atan2(b.x - x, b.z - z)
-        const clamped = Math.max(-1.35, Math.min(0.45, targetYaw))
-        bodyRoot.rotation.y += (clamped - bodyRoot.rotation.y) * 0.12
-      } else {
-        bodyRoot.rotation.y = baseYaw
-      }
-
-      // Idle breathing
-      torso.position.y = 0.72 + Math.sin(t * 3.0) * 0.025
-
-      const task = state.task || 0
-      if (task === 0) {
-        // Offering friendly handshake!
-        shakeTime = null
-        rightArm.rotation.set(-1.12 + Math.sin(t * 4.2) * 0.12, 0, 0.25)
-        head.rotation.x = Math.sin(t * 2.1) * 0.05
-      } else if (task === 1) {
-        // Just shook hands -> enthusiastic pump then attentive listening!
-        if (shakeTime === null) shakeTime = t
-        const dt = t - shakeTime
-        if (dt < 1.1) {
-          rightArm.rotation.set(-1.15 + Math.sin(dt * 18) * 0.32, 0, 0.2)
-          head.rotation.x = Math.sin(dt * 10) * 0.12
-        } else {
-          rightArm.rotation.set(-0.35, 0, 0.18)
-          head.rotation.x = Math.sin(t * 3.2) * 0.08
-        }
-      } else {
-        // Hired / impressed — happy wave & big nod!
-        rightArm.rotation.set(-2.35, 0, 0.35 + Math.sin(t * 8.5) * 0.25)
-        head.rotation.x = Math.sin(t * 5.0) * 0.12
-      }
-
-      // Mouth animates when player talks or after greeting
-      const talking = (b && b.talk > 0) || task >= 2
-      mouth.scale.set(talking ? 1.15 : 1, talking ? 1.2 + Math.abs(Math.sin(t * 14)) * 1.1 : 0.75, 1)
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
-// 10 Distinct Recognizable Dynamic Item Props (g.items)
+// Moving props follow the shared simulation, including after a throw.
 // ---------------------------------------------------------------------------
 
 function buildItemProp(ctx, kind) {
   const group = new THREE.Group()
+  group.name = kind
   let restHalfH = 0.32
   let shadowR = 0.42
   let animate = null
@@ -1606,9 +1125,9 @@ function buildItemProp(ctx, kind) {
     const body = new THREE.Group()
     group.add(body)
 
-    const red = ctx.gloss(0xff3b47, { shininess: 90 })
-    const brass = ctx.gloss(0xffd23f, { shininess: 110 })
-    const chrome = ctx.gloss(0xeef4fb, { shininess: 110 })
+    const red = ctx.gloss(0xff3b47)
+    const brass = ctx.finish('metal', 0xffd23f)
+    const chrome = ctx.finish('metal', 0xeef4fb)
     const dark = ctx.toon(0x282138)
 
     // Rounded drum body + bezel + cream face
@@ -1688,9 +1207,9 @@ function buildItemProp(ctx, kind) {
     ctx.rbox(group, 0.56, 0.05, 0.72, 0.015, cover, [0, 0.09, 0])
     ctx.rbox(group, 0.50, 0.15, 0.66, 0.01, pages, [0.02, 0, 0])
     ctx.cyl(group, 0.115, 0.115, 0.72, cover, [-0.26, 0, 0], [Math.PI / 2, 0, 0], 10)
-    // Gold spine bands + cover title plate + bookmark ribbon
-    ctx.box(group, 0.32, 0.02, 0.20, gold, [0.03, 0.12, -0.08])
-    ctx.box(group, 0.24, 0.02, 0.06, ctx.toon(0xffffff), [0.03, 0.12, 0.14])
+    ctx.add(group, new THREE.PlaneGeometry(.484,.642), print(208,264,handbook,0x643bbc,true),
+      [.016,.117,0], [-Math.PI/2,0,0])
+    for (const z of [-.219,.219]) ctx.cyl(group,.117,.117,.051,gold,[-.26,0,z],[Math.PI/2,0,0])
     ctx.rbox(group, 0.08, 0.02, 0.22, 0.01, ctx.toon(0xff5252), [0.08, 0.01, 0.40], [0.22, 0.15, 0])
   } else if (kind === 'bread') {
     restHalfH = 0.28
@@ -1732,10 +1251,13 @@ function buildItemProp(ctx, kind) {
   } else if (kind === 'coffee') {
     restHalfH = 0.26
     shadowR = 0.38
-    const mug = ctx.gloss(0xff6b57, { shininess: 85 })
+    const mug = ctx.gloss(0xff6b57)
     const cream = ctx.toon(0xfff7e6)
     ctx.cyl(group, 0.22, 0.19, 0.48, mug, [0, 0, 0], null, 16)
     ctx.cyl(group, 0.225, 0.212, 0.15, cream, [0, 0.0, 0], null, 16)
+    // Tiny smile on the enamel band.
+    for(const s of [-1,1]) ctx.sph(group,.021,ctx.basic(0x271c3e),[s*.065,.012,.213],null,8,6)
+    ctx.add(group,new THREE.TorusGeometry(.035,.009,5,12,Math.PI),ctx.basic(0x271c3e),[0,-.011,.221],[0,0,Math.PI])
     ctx.tor(group, 0.13, 0.036, mug, [0.22, 0.02, 0], [0, 0, 0], 8, 14)
     // Rich espresso top + creamy latte swirl
     ctx.cyl(group, 0.19, 0.19, 0.03, ctx.toon(0x4a2514), [0, 0.23, 0], null, 14)
@@ -1783,22 +1305,21 @@ function buildItemProp(ctx, kind) {
   } else if (kind === 'laptop') {
     restHalfH = 0.18
     shadowR = 0.48
-    const silver = ctx.gloss(0xd3deed, { shininess: 95 })
+    const silver = ctx.finish('metal', 0xd3deed)
     const dark = ctx.toon(0x2e374d)
     // Base + keyboard block + trackpad
     ctx.rbox(group, 0.68, 0.05, 0.50, 0.02, silver, [0, -0.14, 0.05])
-    ctx.box(group, 0.56, 0.02, 0.26, dark, [0, -0.11, -0.02])
+    ctx.add(group, new THREE.PlaneGeometry(.57,.247), print(256,112,keyboard,0x263951,true),
+      [0,-.113,-.02],[-Math.PI/2,0,0])
     ctx.box(group, 0.18, 0.015, 0.12, ctx.toon(0xaebed4), [0, -0.11, 0.18])
     // Hinged open display lid
     const lid = new THREE.Group()
     lid.position.set(0, -0.12, -0.19)
     lid.rotation.x = -0.30
     ctx.rbox(lid, 0.68, 0.46, 0.04, 0.02, silver, [0, 0.23, 0])
-    ctx.box(lid, 0.60, 0.38, 0.02, ctx.basic(0x5ed4ff), [0, 0.23, 0.022])
-    // Mini colorful UI blocks on screen
-    ctx.box(lid, 0.22, 0.18, 0.01, ctx.basic(0xffffff), [-0.14, 0.25, 0.036])
-    ctx.box(lid, 0.22, 0.09, 0.01, ctx.basic(0xffe066), [0.14, 0.30, 0.036])
-    ctx.box(lid, 0.22, 0.12, 0.01, ctx.basic(0x70e090), [0.14, 0.16, 0.036])
+    ctx.rbox(lid,.644,.427,.024,.011,dark,[0,.23,.014])
+    ctx.add(lid, new THREE.PlaneGeometry(.61,.38), print(320,200,display,0x5ed4ff),[0,.23,.028])
+    ctx.sph(lid,.011,ctx.basic(0x5efac4),[0,.432,.026],null,8,6)
     group.add(lid)
   } else if (kind === 'pizza') {
     restHalfH = 0.14
@@ -1837,13 +1358,14 @@ function buildItemProp(ctx, kind) {
   } else if (kind === 'weight') {
     restHalfH = 0.25
     shadowR = 0.50
-    const chrome = ctx.gloss(0xe2ebf5, { shininess: 110 })
-    const iron = ctx.toon(0x2c364c)
-    const accent = ctx.toon(0x38bdf8)
+    const chrome = ctx.finish('metal', 0xe2ebf5)
+    const iron = ctx.finish('rubber',0x29365d)
+    const accent = ctx.gloss(0x59dfec)
     // Central chrome handle
-    ctx.cyl(group, 0.052, 0.052, 0.78, chrome, [0, 0, 0], [0, 0, Math.PI / 2], 12)
+    ctx.cyl(group, 0.068, 0.068, 0.78, ctx.toon(0xfff5d3), [0, 0, 0], [0, 0, Math.PI / 2], 12)
     // Hexagonal heavy end plates (6-sided cylinders!)
     for (const s of [-1, 1]) {
+      ctx.cyl(group, 0.252, 0.252, 0.071, ctx.toon(0xffbc39), [s*.27,0,0],[0,0,Math.PI/2],6)
       ctx.cyl(group, 0.24, 0.24, 0.15, iron, [s * 0.27, 0, 0], [0, 0, Math.PI / 2], 6)
       ctx.cyl(group, 0.19, 0.19, 0.07, accent, [s * 0.35, 0, 0], [0, 0, Math.PI / 2], 6)
       ctx.cyl(group, 0.08, 0.08, 0.05, chrome, [s * 0.40, 0, 0], [0, 0, Math.PI / 2], 10)
@@ -1852,7 +1374,7 @@ function buildItemProp(ctx, kind) {
     restHalfH = 0.34
     shadowR = 0.44
     // Bright energetic exercise gym ball with sporty stripes
-    ctx.sph(group, 0.34, ctx.gloss(0xff6b4a, { shininess: 85 }), [0, 0, 0], null, 16, 12)
+    ctx.sph(group, 0.34, ctx.gloss(0xff6b4a), [0, 0, 0], null, 16, 12)
     ctx.tor(group, 0.335, 0.035, ctx.toon(0xffe066), [0, 0, 0], [0, 0, 0], 8, 22)
     ctx.tor(group, 0.335, 0.035, ctx.toon(0x38d9a9), [0, 0, 0], [Math.PI / 2, 0, 0], 8, 22)
     ctx.sph(group, 0.055, ctx.toon(0xffffff), [0, 0.33, 0], [1, 0.4, 1], 8, 6)
@@ -1875,17 +1397,20 @@ export function buildWorld(g) {
   const scene = scenes[stageIdx]
   const anims = []
 
+  const room=new THREE.Group()
+  world.add(room)
+
   // 1. Build room environment & perimeter dollhouse decor
   if (scene.room === 'bedroom') {
-    buildBedroom(ctx, world, stageIdx === 5, anims)
+    buildBedroom(ctx, room, stageIdx === 5, anims)
   } else if (scene.room === 'kitchen') {
-    buildKitchen(ctx, world, stageIdx === 3, anims)
+    buildKitchen(ctx, room, stageIdx === 3, anims)
   } else if (scene.room === 'office') {
-    buildOffice(ctx, world, anims)
+    buildOffice(ctx, room, anims)
   } else if (scene.room === 'gym') {
-    buildGym(ctx, world, anims)
+    buildGym(ctx, room, anims)
   } else {
-    buildBedroom(ctx, world, false, anims)
+    buildBedroom(ctx, room, false, anims)
   }
 
   // 2. Build static goal prop at exact scenes[g.stage].goal coordinates
@@ -1898,7 +1423,7 @@ export function buildWorld(g) {
     else if (goalKind === 'bed') goalCtrl = buildGoalBed(ctx, world, gx, gz)
   }
 
-  // 3. Build cute Interviewer NPC in Stage 2 at exact interviewer coordinates
+  // 3. The interviewer's home position is the server's interaction point.
   let npcCtrl = null
   if (stageIdx === 2) {
     npcCtrl = buildInterviewer(ctx, world, interviewer.x, interviewer.z)
@@ -1918,7 +1443,7 @@ export function buildWorld(g) {
     world.add(built.group)
 
     const shadow = ctx.makeShadow(world, spec.x, spec.z, built.shadowR, built.shadowR, 0.85)
-    return { ...built, shadow, baseYaw, kind: spec.kind }
+    return { ...built, shadow, baseYaw, kind: spec.kind, hand:null, consumed:-Infinity }
   })
 
   // 5. Per-frame update hook called by parent renderer loop
@@ -1927,6 +1452,7 @@ export function buildWorld(g) {
     const s = state || g
     const items = s?.items || []
     const body = s?.body
+    let bite
 
     for (let i = 0; i < itemEntries.length; i++) {
       const entry = itemEntries[i]
@@ -1936,10 +1462,32 @@ export function buildWorld(g) {
         entry.shadow.visible = false
         continue
       }
-      const visible = !o.gone
-      entry.group.visible = visible
-      entry.shadow.visible = visible
-      if (!visible) continue
+      entry.shadow.visible = entry.group.visible = !o.gone
+      if (o.gone) {
+        // The authoritative item is already gone. Finish a short bite or
+        // sip with its display mesh, starting at the last rendered grip.
+        if (entry.hand && (stageIdx===3 || o.kind==='coffee')) {
+          entry.consumed = t
+          entry.side = entry.hand
+          entry.from = entry.group.position.clone()
+        }
+        entry.hand = null
+        const age = t-entry.consumed
+        if (age<.41 && body) {
+          const drink = o.kind==='coffee'
+          const lift = THREE.MathUtils.smoothstep(age,0,.25)
+          const remaining = 1-THREE.MathUtils.smoothstep(age,.27,.41)
+          const prop = entry.group
+          prop.visible = true
+          prop.position.set(body.x+Math.sin(body.yaw)*.68,body.y+(drink?1.93:2.02),
+            body.z+Math.cos(body.yaw)*.68).lerp(entry.from,1-lift)
+          prop.rotation.set((drink?-1.14:-.72)*lift,body.yaw,0,'YXZ')
+          prop.scale.setScalar(remaining*(1-(drink ? .25 : .42)*lift))
+          bite = {side:entry.side,point:prop.position,remaining}
+        }
+        continue
+      }
+      entry.hand = o.hand
 
       // Smooth vertical resting blend: sits flush on floor at rest (o.y ~ 0.32),
       // centers cleanly on o.y when held in hand or flying mid-air.
@@ -1971,6 +1519,7 @@ export function buildWorld(g) {
     if (goalCtrl) goalCtrl.update(s, t)
     if (npcCtrl) npcCtrl.update(s, t)
     for (let i = 0; i < anims.length; i++) anims[i](s, t)
+    return bite
   }
 
   // Run initial sync so frame 0 is already cleanly placed

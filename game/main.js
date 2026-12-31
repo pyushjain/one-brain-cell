@@ -1,5 +1,6 @@
 import { icon } from './icons.js'
-import { ROLES, gestures, scenes, createGame, step, action, jobs, target, distance } from './simulation.js'
+import { ROLES, gestures, scenes, createGame, step, jobs } from './simulation.js'
+import { guidance } from './hud.js'
 import { createInput } from './input.js'
 
 const $ = id => document.getElementById(id)
@@ -13,6 +14,8 @@ const choose = a=>a[Math.floor(Math.random()*a.length)]
 const randomName = ()=>choose(['Dizzy','Wobbly','Tiny','Soggy','Fancy','Jolly','Sleepy','Disco','Lucky','Toasty'])+
   choose(['Toast','Pickle','Noodle','Bean','Potato','Elbow','Pigeon','Muffin','Pants','Goose'])
 let muted = localStorage.getItem('muted')==='true'
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+let shake = localStorage.getItem('shake')!=='false'
 nickname.value=localStorage.getItem('nickname') || ''
 let audio
 function effect(from=290,to=490,duration=.09) {
@@ -34,9 +37,8 @@ function soundIcon(){
   $('sound').title=muted?'Unmute sound':'Mute sound'
 }
 soundIcon()
-let soundFrame
 let view,loading,room,me,socket,solo=false,modal='',menuStatus='',lastState,lastUpdate,toastTimer,pingTimer
-let lastPhase, lastTask, lastControls='',lastSend=0, lastTime=0, bank=0
+let lastPhase, lastTask, lastStage, lastControls='',lastSend=0, lastTime=0, bank=0
 const host=()=>room?.host===me
 const mine=()=>room?.players.find(p=>p.id===me)
 const inGame=()=>!!room?.game && room.game.phase!=='done'
@@ -93,9 +95,32 @@ function lobby() {
 function gameMenu() {
   panel('menu','<h2>'+(solo?'Practice paused':'Your room')+'</h2>'+
     (solo?'':invite()+teamList()+'<p>The clock keeps going while you’re here.</p>')+
-    primary('close','Resume')+(solo?btn('scenes','Practice a scene'):'')+btn('help','How to play')+btn('sound',muted?'Enable sound':'Mute sound')+
+    primary('close','Resume')+(solo?btn('scenes','Practice a scene'):'')+btn('graphics','Graphics')+btn('help','How to play')+btn('sound',muted?'Enable sound':'Mute sound')+
     '<button class="link" data-do="leave">Back to title</button>')
 }
+function graphics() {
+  const modes = [
+    ['low','Low','Contact shadows · lighter on battery'],
+    ['medium','Medium','Soft directional shadows'],
+    ['high','High','Detailed shadows and reflections'],
+    ['ultra','Ultra','Finest shadows and cinematic lighting']
+  ]
+  panel('graphicsSettings','<h2>Graphics</h2>'+
+    '<fieldset class="quality"><legend>Picture quality</legend>'+
+    modes.map(([value,name,desc])=>'<label><input type="radio" name="quality" value="'+value+'" '+
+      (view?.quality===value?'checked':'')+'><span>'+name+'<small>'+desc+'</small></span></label>').join('')+
+    '</fieldset><label class="shake"><input id="shake" type="checkbox" '+
+    (reducedMotion.matches?'disabled':shake?'checked':'')+'>Camera shake'+
+    (reducedMotion.matches?' · Reduced motion is on':'')+'</label>'+
+    '<p>Resolution adapts as you play. These settings apply to this device.</p>'+primary('menu','Done'))
+}
+dlg.addEventListener('change',({target})=>{
+  if (target.name==='quality') view?.setQuality(target.value)
+  if (target.id==='shake') {
+    shake=target.checked
+    localStorage.setItem('shake',String(shake))
+  }
+})
 function results(g) {
   const wins=g.results.filter(Boolean).length
   const rank=wins===6?'Suspiciously competent':wins>=4?'Mostly functional':wins>=2?'Barely employed':'Technically alive'
@@ -119,6 +144,7 @@ function leave() {
   $('home').hidden=false
   $('game').hidden=$('hud').hidden=$('menu').hidden=$('bubble').hidden=$('pings').hidden=$('toast').hidden=true
   $('sound').hidden=$('help').hidden=false
+  togglePings(false)
   if (location.search) history.replaceState(null,'',location.pathname)
 }
 function pings(text,id) {
@@ -171,7 +197,8 @@ async function loadView() {
   loading=true
   try {
     const {createView}=await import('./render.js')
-    view=createView($('stage'),$('focus'))
+    view=createView($('stage'),$('focus'),effect)
+    if (modal==='graphicsSettings') graphics()
   } catch(e) {
     console.error(e)
     leave()
@@ -190,7 +217,9 @@ function update(state) {
     lastPhase=lastTask=null
     close()
     $('home').hidden=$('help').hidden=$('sound').hidden=true
-    $('game').hidden=$('menu').hidden=$('hud').hidden=false
+    $('game').hidden=false
+    $('loading').hidden=!!view
+    $('menu').hidden=$('hud').hidden=!view
     loadView()
   }
   const status=JSON.stringify([room.players,room.host])
@@ -202,68 +231,63 @@ function update(state) {
     $('room').innerHTML=icon('team')+(solo?'Solo':room.players.length+'/4 · '+room.code)
   }
 }
-function command(key,kbd,label,role) {
-  return '<button data-key="'+key+'" class="shell cmd '+role+'"><kbd>'+kbd+'</kbd>'+label+'</button>'
+const compact=matchMedia('(max-width:870px), (pointer:coarse), (max-height:530px)')
+function command(key,kbd,label) {
+  const keycap='<kbd>'+kbd+'</kbd><span>'+label+'</span>'
+  if (key==='walk') return '<div class="cmd walk" data-key="walk">'+keycap+'</div>'
+  return '<button data-key="'+key+'" class="cmd" aria-keyshortcuts="'+kbd+'">'+keycap+'</button>'
 }
-function showCommands(g) {
-  const roles=mine().roles
-  const holding=side=>g.items.find(o=>o.hand===side)?.kind
-  const id=[roles,holding('left'),holding('right'),action(g)].join('/')
-  if (id===lastControls) return
-  lastControls=id
-  let html=''
-  if (roles.includes('legs')) {
-    html+='<div class="walk shell legs"><kbd>WASD</kbd> Walk</div>'+command('jump','Space','Jump','legs')
+function showCommands(roles,{labels,active}) {
+  const id=roles.join('/')
+  if (id!==lastControls) {
+    lastControls=id
+    const commands={
+      legs:command('walk','WASD','Walk')+command('jump','Space','Jump'),
+      left:command('left','Q','Grab'),
+      right:command('right','E','Grab'),
+      head:command('talk','F','Talk')+command('leanLeft','Z','Lean ‹')+command('leanRight','X','Lean ›')
+    }
+    $('commands').innerHTML=Object.keys(commands).filter(r=>roles.includes(r)).map(r=>
+      '<div class="controls shell '+r+'" role="group" aria-label="'+jobs[r]+'">'+
+      '<span class="role">'+icon(r)+jobs[r]+'</span>'+commands[r]+'</div>').join('')
+    $('pad').hidden=!roles.includes('legs')
   }
-  for (const side of ['left','right']) if (roles.includes(side)) {
-    const label=holding(side)?(action(g)==='drop'?'Drop':'Throw'):(action(g)==='shake'?'Shake':side==='left'?'Left':'Right')
-    html+=command(side,side==='left'?'Q':'E',label,side)
+  // Preserve held keys, touch capture and keyboard focus when a hand changes action.
+  for (const el of $('commands').querySelectorAll('.cmd')) {
+    const key=el.dataset.key
+    if (labels[key] && el.lastElementChild.textContent!==labels[key]) el.lastElementChild.textContent=labels[key]
+    el.classList.toggle('ready',active.includes(key))
   }
-  if (roles.includes('head')) html+=command('talk','F',action(g)==='eat'?'Eat / drink':'Talk','head')+
-    command('leanLeft','Z','Lean ‹','head')+command('leanRight','X','Lean ›','head')
-  $('commands').innerHTML=html
-  $('pad').hidden=!roles.includes('legs')
+  $('pad').classList.toggle('ready',active.includes('walk'))
 }
 function hud(g) {
   const s=scenes[g.stage]
-  set('day',s.time+' · '+(g.stage+1)+' / '+scenes.length)
+  const intermission=g.phase==='break'
+  const time=Math.ceil(g.clock)
+  const clock=$('clock')
+  const roles=mine().roles
+  const guidanceNow=guidance(g,roles,compact.matches)
+  set('day',s.time+' · Scene '+(g.stage+1)+'/'+scenes.length)
   set('title',s.title)
   set('stat',g.stage===2?'Employability '+g.employability+'%':g.score+' pts')
-  const time=Math.ceil(g.clock)
   set('clock',Math.floor(time/60)+':'+String(time%60).padStart(2,'0'))
-  $('clock').parentElement.classList.toggle('urgent',time<=10)
-  const b=g.body
-  if (soundFrame?.stage===g.stage && !muted) {
-    if (g.falls>soundFrame.falls) effect(155,39,.29)
-    else if (b.talk>soundFrame.talk) effect(145+Math.random()*150,90,.3)
-    else if (b.y>0 && soundFrame.grounded) effect(170,580,.22)
-    else if (g.throws>soundFrame.throws) effect(380,56,.2)
-    else if (b.left>soundFrame.left || b.right>soundFrame.right) effect(520,260,.075)
-  }
-  soundFrame={stage:g.stage,falls:g.falls,throws:g.throws,talk:b.talk,left:b.left,right:b.right,grounded:b.y===0}
-  const intermission=g.phase==='break'
-  const o=target(g)
-  const what=action(g)
-  let hint='Move to the arrow'
-  if (!o || distance(o,g.body)<(what==='talk'?2.6:1.9)) {
-    const side=g.items.find(o=>o.hand && (o.kind==='alarm'||o.kind==='bread'))?.hand
-    const touch=matchMedia('(pointer:coarse)').matches
-    const l=touch?'Left':'Q', r=touch?'Right':'E'
-    const leftFull=g.items.some(o=>o.hand==='left'),rightFull=g.items.some(o=>o.hand==='right')
-    const free=leftFull?r:rightFull?l:l+' or '+r
-    hint={grab:free+' · Grab',eat:touch?'Tap Eat / drink':'F · Eat or drink',talk:touch?'Tap Talk':'F · Say hello',shake:free+' · Shake hands',drop:(side==='left'?l:r)+' · Drop',jump:touch?'Tap Jump':'Space · Jump'}[what]
-    if ((what==='grab'||what==='shake') && leftFull && rightFull) hint='Hands full! Throw something first.'
-  }
+  clock.parentElement.classList.toggle('urgent',!intermission && time<=10)
+  $('remaining').style.transform='scaleX('+(time/(intermission?3:s.limit))+')'
+  $('hud').classList.toggle('intermission',intermission)
+  set('step',intermission?(g.results.at(-1)?'✓':'!'):'Step '+(g.task+1)+'/'+s.tasks.length)
   set('objective',intermission?g.notice:s.tasks[g.task])
-  set('hint',intermission?(scenes[g.stage+1]?'Up next · '+scenes[g.stage+1].title:'End of the day'):hint)
+  set('hint',intermission?(scenes[g.stage+1]?'Up next · '+scenes[g.stage+1].title:'End of the day'):guidanceNow.hint)
   $('notice').hidden=!intermission && !g.flash
   set('notice',intermission?(g.results.at(-1)?'Nailed it!':g.stage===2&&g.employability===0?'Rejected!':'Time’s up!'):g.notice)
-  if (lastPhase!==g.phase || lastTask!==g.task) {
+  if (lastPhase!==g.phase || lastTask!==g.task || lastStage!==g.stage) {
     if (intermission) effect(350,g.results.at(-1)?980:82,.42)
-    else if (lastTask!==null) effect(240,645,.16)
-    lastPhase=g.phase;lastTask=g.task
+    else if (lastStage===g.stage && lastTask!==null && g.task>lastTask) effect(240,645,.16)
+    if (!reducedMotion.matches) $('mission').animate([
+      {scale:'.92',rotate:'-2deg'},{scale:'1.04',rotate:'1deg'},{scale:1,rotate:'0deg'}
+    ],{duration:290,easing:'ease-out'})
+    lastPhase=g.phase;lastTask=g.task;lastStage=g.stage
   }
-  showCommands(g)
+  showCommands(roles,guidanceNow)
 }
 function between(g,t) {
   if (solo || !lastState || lastState.stage!==g.stage || g.phase!==lastState.phase) return g
@@ -291,7 +315,11 @@ function frame(now) {
     } else transmit()
     if (g.phase!=='done') {
       hud(g)
-      view.draw(between(g,now),now*.001)
+      view.draw(between(g,now),now*.001,shake && !reducedMotion.matches)
+      if (!$('loading').hidden) {
+        $('loading').hidden=true
+        $('menu').hidden=$('hud').hidden=false
+      }
     }
   }
   requestAnimationFrame(frame)
@@ -310,8 +338,9 @@ async function copyLink() {
     box.select()
   }
 }
-function togglePings(){
-  $('pings').hidden=!$('pings').hidden
+function togglePings(open=$('pings').hidden){
+  $('pings').hidden=!open
+  document.querySelector('[data-do=ping]').setAttribute('aria-expanded',String(open))
 }
 function scenePicker() {
   panel('picker','<h2>Practice a scene</h2><p>Start a fresh run from any point in the day.</p>'+
@@ -326,7 +355,7 @@ const actions={
     if (!/^[A-Z0-9]{4}$/.test(code)) return set('error','Enter all four characters.')
     connect('join',code)
   },
-  help,close,room:gameMenu,menu:gameMenu,copy:copyLink,leave,
+  help,close,room:gameMenu,menu:gameMenu,graphics,copy:copyLink,leave,
   sound:()=>{
     muted=!muted
     soundIcon()

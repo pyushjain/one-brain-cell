@@ -68,21 +68,31 @@
   </main>
   <section id="game" hidden aria-label="Monday">
     <div id="stage"></div>
+    <div id="loading" role="status" hidden><img src="/brain.svg" alt="">Waking up the brain…</div>
     <div id="hud" hidden>
       <div id="top">
-        <div class="shell level"><span id="day"></span><strong id="title"></strong><span id="stat"></span></div>
-        <div class="mission shell"><div id="objective"></div><small id="hint"></small></div>
-        <div class="shell timer"><i data-icon="timer"></i><span id="clock"></span></div>
+        <div class="shell level">
+          <img src="/brain.svg" alt="">
+          <span id="day"></span><strong id="title"></strong>
+          <span class="score"><i data-icon="star"></i><span id="stat"></span></span>
+        </div>
+        <div class="mission shell" id="mission" role="status" aria-atomic="true">
+          <span id="step"></span><div id="objective"></div>
+          <small id="hint"></small>
+        </div>
+        <div class="shell timer" role="timer" aria-label="Time remaining">
+          <img src="/clock.svg" alt=""><span id="clock"></span><span class="track"><span id="remaining"></span></span>
+        </div>
       </div>
       <div id="bottom">
         <button id="room" class="shell mini" data-do="room"></button>
-        <div id="commands"></div>
-        <button class="shell circle" data-do="ping" aria-label="Quick chat" title="Quick chat (C)"><i data-icon="chat"></i></button>
+        <div id="commands" role="group" aria-label="Your controls"></div>
+        <button class="shell circle" data-do="ping" aria-label="Quick chat" title="Quick chat (C)" aria-controls="pings" aria-expanded="false"><i data-icon="chat"></i></button>
       </div>
       <div id="pad" hidden><span></span></div>
       <div id="focus" hidden></div>
-      <div id="notice" hidden></div>
-      <div id="bubble" hidden class="shell"></div>
+      <div id="notice" hidden role="status"></div>
+      <div id="bubble" hidden class="shell" role="status"></div>
       <div id="pings" hidden></div>
     </div>
   </section>
