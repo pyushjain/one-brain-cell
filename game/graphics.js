@@ -1,14 +1,14 @@
 import * as THREE from 'three'
 
 const finishes = {
-  paint:   {roughness:.8},
-  plastic: {roughness:.38},
-  wood:    {roughness:.59},
-  fabric:  {roughness:.94},
-  rubber:  {roughness:.89},
-  metal:   {roughness:.32, metalness:.74},
-  glass:   {roughness:.13, transparent:true, opacity:.35, depthWrite:false},
-  light:   {roughness:.65, emissiveIntensity:1.65},
+  paint:   {roughness:.72, metalness:.02, envMapIntensity:.85},
+  plastic: {roughness:.25, metalness:.04, envMapIntensity:1.15},
+  wood:    {roughness:.52, metalness:.02, envMapIntensity:.9},
+  fabric:  {roughness:.92, metalness:.0,  envMapIntensity:.45},
+  rubber:  {roughness:.78, metalness:.04, envMapIntensity:.65},
+  metal:   {roughness:.22, metalness:.82, envMapIntensity:1.35},
+  glass:   {roughness:.08, metalness:.1,  transparent:true, opacity:.34, depthWrite:false},
+  light:   {roughness:.35, emissiveIntensity:2.15},
 }
 
 // Object coordinates keep the grain attached to moving props. Fade the finest
@@ -16,14 +16,24 @@ const finishes = {
 const grain = {
   wood: `
     vec3 p = surfacePosition;
-    float stripe = (p.y + p.z) * 66.0 + 1.9 * sin(p.x * 3.7 + p.z * 11.0);
+    float stripe = (p.y + p.z) * 62.0 + 2.1 * sin(p.x * 3.7 + p.z * 11.0);
+    float ring = sin(p.x * 19.0 + p.z * 7.0) * 0.5 + 0.5;
     float visible = 1.0 - smoothstep(1.1, 3.1, fwidth(stripe));
-    diffuseColor.rgb *= 1.0 + visible * (0.035 * sin(stripe) + 0.016 * sin(1.7 * stripe));
+    diffuseColor.rgb *= 1.0 + visible * (0.045 * sin(stripe) + 0.02 * sin(1.7 * stripe) - 0.018 * ring);
   `,
   fabric: `
-    vec2 thread = vec2(surfacePosition.x + surfacePosition.y, surfacePosition.z - surfacePosition.y) * 133.0;
+    vec2 thread = vec2(surfacePosition.x + surfacePosition.y, surfacePosition.z - surfacePosition.y) * 124.0;
     vec2 visible = 1.0 - smoothstep(vec2(1.0), vec2(3.0), fwidth(thread));
-    diffuseColor.rgb *= 1.0 + .048 * dot(visible, sin(thread));
+    diffuseColor.rgb *= 1.0 + .055 * dot(visible, sin(thread));
+  `
+}
+
+// Soft velvety grazing sheen keeps bedding, cushions, and curtains tactile
+// rather than reading as rigid plastic blocks.
+const sheen = {
+  fabric: `
+    float clothEdge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+    outgoingLight += pow(clothEdge, 2.3) * (0.14 * diffuseColor.rgb + vec3(0.055, 0.048, 0.062));
   `
 }
 
@@ -31,22 +41,28 @@ export function surface(kind, color, extra = {}) {
   const material = new THREE.MeshStandardMaterial({
     color, ...finishes[kind], ...(kind === 'light' && {emissive:color}), ...extra
   })
-  if (grain[kind] && !material.map) {
-    material.customProgramCacheKey = () => kind
+  if ((grain[kind] || sheen[kind]) && !material.map) {
+    material.customProgramCacheKey = () => kind + ':v2'
     material.onBeforeCompile = shader => {
-      const varying = 'varying vec3 surfacePosition;\n'
-      shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nsurfacePosition = position;')
-      shader.fragmentShader = varying + shader.fragmentShader.replace('#include <color_fragment>',
-        '#include <color_fragment>\n' + grain[kind])
+      if (grain[kind]) {
+        const varying = 'varying vec3 surfacePosition;\n'
+        shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\nsurfacePosition = position;')
+        shader.fragmentShader = varying + shader.fragmentShader.replace('#include <color_fragment>',
+          '#include <color_fragment>\n' + grain[kind])
+      }
+      if (sheen[kind]) {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
+          sheen[kind] + '\n#include <opaque_fragment>')
+      }
     }
   }
   return material
 }
 
 const presets = {
-  low:    {dpr:1,    pixels: 900000, shadow:0,   textureWidth:768},
-  medium: {dpr:1.25, pixels:1500000, shadow:768, textureWidth:1280},
+  low:    {dpr:1,    pixels: 900000, shadow:0,    textureWidth:768},
+  medium: {dpr:1.25, pixels:1500000, shadow:768,  textureWidth:1280},
   high:   {dpr:1.65, pixels:2400000, shadow:1536, environment:true},
   ultra:  {dpr:2,    pixels:3000000, shadow:2048, environment:true, post:true},
 }

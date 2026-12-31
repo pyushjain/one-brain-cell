@@ -3,6 +3,7 @@ import {buildCharacter} from './character.js'
 import {buildWorld} from './world.js'
 import {qualityControl} from './graphics.js'
 import {createLighting, addRim} from './lighting.js'
+import {createTargetRing} from './atmosphere.js'
 import {target} from './simulation.js'
 import {canReach} from './hud.js'
 import {batchScenery} from './batch.js'
@@ -28,6 +29,7 @@ export function createView(container,marker,sound=()=>{}) {
   const camera = new THREE.PerspectiveCamera(38,1,.35,70)
   const scene = new THREE.Scene()
   const effects = createEffects(scene,sound)
+  const targetRing = createTargetRing(scene)
   const lights = createLighting(renderer,scene)
   lights.setQuality(quality.options)
   const hero = buildCharacter()
@@ -86,21 +88,25 @@ export function createView(container,marker,sound=()=>{}) {
     const portrait=camera.aspect<1
     const b=g.body
     const closer = limit((zoom-1)*2,0,1)
-    const focusX=b.x*(portrait ? .74 : .24+.44*closer)
-    const focusZ=b.z*(portrait ? .53 : .25+.42*closer)
-    const distanceBack=Math.max(11.1,(portrait ? 10.4 : 10.7)/camera.aspect)/zoom
-    camera.position.set(focusX+Math.sin(yaw)*distanceBack,.72+distanceBack*.73,focusZ+Math.cos(yaw)*distanceBack)
-    camera.lookAt(focusX,portrait ? .2 : .72,focusZ)
+    const focusX=b.x*(portrait ? .68 : .24+.44*closer)
+    const focusZ=b.z*(portrait ? .48 : .25+.42*closer)
+    // Bring portrait framing slightly closer & shift look target upward so the
+    // room fills tall phones without leaving an empty blue void above the thumb controls.
+    const distanceBack=Math.max(11.1,(portrait ? 9.75 : 10.7)/camera.aspect)/zoom
+    camera.position.set(focusX+Math.sin(yaw)*distanceBack,(portrait ? .45 : .72)+distanceBack*(portrait ? .71 : .73),focusZ+Math.cos(yaw)*distanceBack)
+    camera.lookAt(focusX,portrait ? .05 : .72,focusZ+(portrait ? .42 : 0))
     const bite=world.userData.update(g,t)
     hero.userData.update(g,t,npc?.position,bite)
     effects.update(g,t,camera,shake,npc?.position)
-    lights.render(camera)
     const o=target(g)
+    const near=canReach(g)
+    const destination = o ? (npc && g.task < 2 ? npc.position : o) : null
+    targetRing.update(destination, near, t, reduced.matches, Boolean(o && !o.kind))
+    lights.render(camera)
     marker.hidden=!o
     if (!o) return
     const bob=reduced.matches?0:Math.sin(t*5)*.1
     const y=o.kind ? o.y+.65 : g.stage===2 && g.task<2 ? 2.95 : 1.64
-    const destination = npc && g.task < 2 ? npc.position : o
     point.set(destination.x,y+bob,destination.z).project(camera)
     const dx=(1+point.x)*w/2,dy=(1-point.y)*h/2
     const edge=dx<19?-1:dx>w-19?1:0
@@ -113,7 +119,7 @@ export function createView(container,marker,sound=()=>{}) {
     marker.style.left=limit(x,28,w-28)+'px'
     marker.style.top=limit(side?dy+h*.094:dy,yMin,h-95)+'px'
     marker.style.transform=direction?'translate(-50%,-50%) rotate('+(-90*direction)+'deg)':''
-    marker.classList.toggle('near',canReach(g))
+    marker.classList.toggle('near',near)
   }
   return {
     draw,
@@ -127,6 +133,7 @@ export function createView(container,marker,sound=()=>{}) {
     dispose(){
       if (world) disposeTree(world)
       disposeTree(hero)
+      targetRing.dispose()
       effects.dispose()
       lights.dispose()
       renderer.dispose()
