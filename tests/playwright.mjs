@@ -1,3 +1,4 @@
+import { args } from './browser.mjs'
 import { chromium } from 'playwright'
 import { mkdir } from 'node:fs/promises'
 import { once } from 'node:events'
@@ -9,7 +10,7 @@ const server=createServer()
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
 const url = 'http://127.0.0.1:'+server.address().port+'/'
-const browser = await chromium.launch({args:['--enable-unsafe-swiftshader']})
+const browser = await chromium.launch({args})
 const errors=[]
 async function pageFor(width,height) {
   const page=await browser.newPage({ viewport:{width,height},reducedMotion:'reduce',hasTouch:width<500 })
