@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#60cbff">
+  <title>One Brain Cell • Just Another Monday</title>
+  <link rel="icon" href="/brain.svg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="sky" aria-hidden="true">
+    <div class="rays"></div>
+    <div class="dots"></div>
+    <svg preserveAspectRatio="none" viewBox="0 0 1440 900" class="clouds">
+      <g fill="#eefeff" opacity=".65">
+        <path d="M0 114q25-26 61-8c12-29 68-37 83 5q42-7 55 23 36-2 46 16H0Z"/>
+        <path d="M1440 207q-62-22-87 36-33-16-52 12-42-3-47 20h186Z"/>
+        <path d="M541 609q8-22 50-22 22-44 70-19 8-22 42-18 35-48 105-15 29 6 40 39 50-4 56 35Z" opacity=".4"/>
+      </g>
+      <path fill="#c9f3ff" d="M0 540q70 1 90 91 70-23 112 57 86-17 130 48 93-28 168 35 31-43 114-29 28-69 111-54 84-94 173-16 86-18 120 77 60-50 140-5 27-94 117-92 8-76 83-70 10-62 82-74V900H0Z"/>
+      <path fill="#f7fdff" d="M0 629q63 9 84 83 94-16 140 81 83-12 137 42 71-49 143 10 46-42 126-30 32-65 112-57 94-61 167 22 68 1 108 59 71-65 159-29 31-55 118-56 5-69 89-65 17-30 57-39V900H0Z"/>
+      <path fill="#e5f6ff" d="M0 790q52-18 109 41 84-17 122 32 74-7 130 37H0Zm1440-36q-75-11-103 58-62-17-97 32-74-2-104 56h304Z"/>
+    </svg>
+  </div>
+  <main id="home">
+    <div class="composition">
+      <div class="poster" aria-hidden="true">
+        <svg viewBox="0 0 760 760" class="accents" stroke-linecap="round" stroke-linejoin="round">
+          <g fill="white">
+            <path d="M84 236q3 27 23 28-22 3-23 27-4-25-23-27 19-1 23-28ZM663 306q4 18 17 19-16 3-17 18-1-16-17-18 15-2 17-19ZM453 714q3 22 21 23-18 2-21 20-3-18-21-20 19-1 21-23Z"/>
+          </g>
+          <g fill="none" stroke="#203054" stroke-width="6">
+            <path d="m223 91-17-23m41 20-8-38m31 30 9-21m342 454 21 9m-34 12 12 17"/>
+          </g>
+          <g fill="#ffdc45" stroke="#1b1a31" stroke-width="5">
+            <path d="m559 93 45-32-8 28 33-10-47 40 10-27Z"/>
+            <path d="m177 570 17 13 20-8-7 21 12 18-23-1-13 19-6-23-21-8 20-10Z"/>
+          </g>
+        </svg>
+        <img src="/hero.svg" alt="" class="hero" draggable="false">
+        <img src="/cup.svg" alt="" class="cup" draggable="false">
+        <img src="/clock.svg" alt="" class="alarm" draggable="false">
+      </div>
+      <section class="menu">
+        <div class="logo">
+          <h1 aria-label="One Brain Cell">
+            <span class="first-line"><img src="/brain.svg" alt="" draggable="false"><b data-label="ONE">ONE</b></span>
+            <span class="second-line"><b class="pink" data-label="BRAIN">BRAIN</b> <b data-label="CELL">CELL</b></span>
+          </h1>
+        </div>
+        <p class="tagline">Four idiots. One functioning adult.</p>
+        <div class="actions">
+          <div class="nickname shell">
+            <i data-icon="player"></i>
+            <input id="name" aria-label="Nickname" autocomplete="off" maxlength="16" placeholder="Enter your name" spellcheck="false">
+            <button class="dice" data-do="dice" title="Random nickname" aria-label="Random nickname"><i data-icon="dice"></i></button>
+          </div>
+          <button class="shell main-action" data-do="quick"><i data-icon="play"></i>Play Now</button>
+          <div class="pair">
+            <button class="shell" data-do="create"><i data-icon="plus"></i>Create Room</button>
+            <button class="shell" data-do="join"><i data-icon="join"></i>Join Room</button>
+          </div>
+          <button class="link practice" data-do="practice"><i data-icon="gamepad"></i>Solo Practice</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <section id="game" hidden aria-label="Monday">
+    <div id="stage"></div>
+    <div id="hud" hidden>
+      <div id="top">
+        <div class="shell level"><span id="day"></span><strong id="title"></strong><span id="stat"></span></div>
+        <div class="mission shell"><div id="objective"></div><small id="hint"></small></div>
+        <div class="shell timer"><i data-icon="timer"></i><span id="clock"></span></div>
+      </div>
+      <div id="bottom">
+        <button id="room" class="shell mini" data-do="room"></button>
+        <div id="commands"></div>
+        <button class="shell circle" data-do="ping" aria-label="Quick chat" title="Quick chat (C)"><i data-icon="chat"></i></button>
+      </div>
+      <div id="pad" hidden><span></span></div>
+      <div id="focus" hidden></div>
+      <div id="notice" hidden></div>
+      <div id="bubble" hidden class="shell"></div>
+      <div id="pings" hidden></div>
+    </div>
+  </section>
+  <div class="toolbar">
+    <button class="shell circle" data-do="sound" id="sound" title="Sound" aria-label="Sound"></button>
+    <button class="shell circle" data-do="help" id="help" aria-label="How to play" title="How to play"><i data-icon="help"></i></button>
+    <button class="shell circle" data-do="menu" id="menu" aria-label="Game menu" title="Game menu (Esc)" hidden><i data-icon="menu"></i></button>
+  </div>
+  <dialog id="dialog" class="shell"></dialog>
+  <div id="toast" hidden role="status"></div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
