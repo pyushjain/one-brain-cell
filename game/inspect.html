@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Character studio · One Brain Cell</title>
+  <link rel="icon" href="/brain.svg">
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr) auto; background:radial-gradient(ellipse at 50% 38%,#fffdf2,#c6e8fc); color:#191a34; font:800 1rem 'Nunito Variable',sans-serif }
+    header, footer { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:.7rem; padding:1.4rem }
+    h1 { font:normal clamp(1.65rem,4vw,2.3rem) 'Lilita One',sans-serif; margin:0 }
+    header img { width:3.3rem }
+    canvas { width:100%; height:100%; display:block; touch-action:none; cursor:grab }
+    canvas:active { cursor:grabbing }
+    button,select { background:#fffdf8; border:3px solid; border-radius:13px; box-shadow:0 3px #191a34; padding:.45rem .85rem; color:inherit; font:inherit; cursor:pointer }
+    button[aria-pressed=true] { background:#ffda43 }
+    button:hover,select:hover { background:#ffeb9e }
+    nav { display:flex; gap:.45rem }
+    @media(max-width:620px) { header,footer {padding:1rem .4rem} button,select { padding:.38rem .55rem; font-size:.91rem } }
+  </style>
+</head>
+<body>
+  <header><img src="/brain.svg" alt=""><h1>Character studio</h1></header>
+  <canvas aria-label="Employee model. Drag to orbit or use the view controls."></canvas>
+  <footer>
+    <nav aria-label="View">
+      <button data-view="0" aria-pressed="true">Front</button>
+      <button data-view="45" aria-pressed="false">¾</button>
+      <button data-view="90" aria-pressed="false">Side</button>
+      <button data-view="180" aria-pressed="false">Back</button>
+    </nav>
+    <select aria-label="Pose">
+      <option>Idle</option><option>Talk</option><option>Jump</option><option>Walk</option>
+      <option>Stumble</option><option>Celebrate</option>
+    </select>
+    <button id="toggle">Pause</button>
+  </footer>
+  <script type="module" src="./inspect.js"></script>
+</body>
+</html>
